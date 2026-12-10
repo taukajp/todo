@@ -1,0 +1,7 @@
+/.bundle/
+/.yardoc/
+/doc/
+/pkg/
+/db/*.sqlite3
+/db/*.sqlite3-*
+/vendor/
