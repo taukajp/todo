@@ -55,6 +55,21 @@ class TaskTest < TodoTestCase
     assert_includes task.errors.attribute_names, :status
   end
 
+  def test_error_messages_are_japanese
+    task = build(name: "", content: "", status: "UNKNOWN")
+    task.valid?
+    messages = task.errors.full_messages
+    assert_includes messages, "タスク名を入力してください"
+    assert_includes messages, "内容を入力してください"
+    assert_includes messages, "ステータスは一覧にありません"
+  end
+
+  def test_too_long_message_is_japanese
+    task = build(name: "あ" * 141)
+    task.valid?
+    assert_includes task.errors.full_messages, "タスク名は140文字以内で入力してください"
+  end
+
   def test_timestamps_are_set
     task = build
     task.save!

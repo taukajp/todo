@@ -35,7 +35,7 @@ class CLITest < TodoTestCase
   def test_create_without_name_fails
     assert_equal 1, run_cli_failure("create", "-c", "牛乳を買う")
     assert_equal 0, Todo::Task.count
-    assert_match "エラー:", output
+    assert_match "エラー: タスク名を入力してください", output
   end
 
   def test_create_without_content_fails
@@ -112,6 +112,7 @@ class CLITest < TodoTestCase
     task = create_task
     assert_equal 1, run_cli_failure("update", task.id.to_s, "-s", "UNKNOWN")
     assert_equal "NOT_YET", task.reload.status
+    assert_match "エラー: ステータスは一覧にありません", output
   end
 
   def test_update_with_empty_name_fails

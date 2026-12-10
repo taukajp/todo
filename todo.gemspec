@@ -11,7 +11,7 @@ Gem::Specification.new do |spec|
   spec.license = "MIT"
   spec.required_ruby_version = ">= 4.0.0"
 
-  spec.files = Dir["lib/**/*.rb", "exe/*", "config/*.yml", "db/.keep", "README.md"]
+  spec.files = Dir["lib/**/*.rb", "exe/*", "config/**/*.yml", "db/.keep", "README.md"]
   spec.bindir = "exe"
   spec.executables = ["todo"]
   spec.require_paths = ["lib"]
