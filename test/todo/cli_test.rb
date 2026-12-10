@@ -1,0 +1,147 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class CLITest < TodoTestCase
+  def run_cli(*args)
+    Todo::CLI.start(args)
+  end
+
+  # 失敗するコマンドを実行し、終了ステータスを返す
+  def run_cli_failure(*args)
+    error = assert_raises(SystemExit) { run_cli(*args) }
+    error.status
+  end
+
+  def create_task(name: "買い物", content: "牛乳を買う", status: "NOT_YET")
+    Todo::Task.create!(name: name, content: content, status: status)
+  end
+
+  def test_create
+    run_cli("create", "-n", "買い物", "-c", "牛乳を買う")
+
+    task = Todo::Task.last
+    assert_equal "買い物", task.name
+    assert_equal "牛乳を買う", task.content
+    assert_equal "NOT_YET", task.status
+    assert_match "作成しました: [#{task.id}] 買い物 (NOT_YET) 牛乳を買う", output
+  end
+
+  def test_create_with_long_options
+    run_cli("create", "--name", "掃除", "--content", "部屋を掃除する")
+    assert_equal "掃除", Todo::Task.last.name
+  end
+
+  def test_create_without_name_fails
+    assert_equal 1, run_cli_failure("create", "-c", "牛乳を買う")
+    assert_equal 0, Todo::Task.count
+    assert_match "エラー: タスク名を入力してください", output
+  end
+
+  def test_create_without_content_fails
+    assert_equal 1, run_cli_failure("create", "-n", "買い物")
+    assert_equal 0, Todo::Task.count
+  end
+
+  def test_create_with_too_long_name_fails
+    assert_equal 1, run_cli_failure("create", "-n", "あ" * 141, "-c", "内容")
+    assert_equal 0, Todo::Task.count
+  end
+
+  def test_list_all
+    create_task(name: "A")
+    create_task(name: "B", status: "DONE")
+    run_cli("list")
+    assert_match "A (NOT_YET)", output
+    assert_match "B (DONE)", output
+  end
+
+  def test_list_filtered_by_status
+    create_task(name: "A")
+    create_task(name: "B", status: "DONE")
+    create_task(name: "C", status: "PENDING")
+    run_cli("list", "-s", "DONE")
+    assert_match "B (DONE)", output
+    refute_match "A (NOT_YET)", output
+    refute_match "C (PENDING)", output
+  end
+
+  def test_list_with_long_option
+    create_task(name: "C", status: "PENDING")
+    run_cli("list", "--status", "PENDING")
+    assert_match "C (PENDING)", output
+  end
+
+  def test_list_empty
+    run_cli("list")
+    assert_match "タスクはありません", output
+  end
+
+  def test_list_with_invalid_status_fails
+    assert_equal 1, run_cli_failure("list", "-s", "UNKNOWN")
+    assert_match "ステータスが不正です", output
+  end
+
+  def test_update_all_fields
+    task = create_task
+    run_cli("update", task.id.to_s, "-n", "掃除", "-c", "部屋を掃除する", "-s", "DONE")
+    task.reload
+    assert_equal "掃除", task.name
+    assert_equal "部屋を掃除する", task.content
+    assert_equal "DONE", task.status
+    assert_match "更新しました", output
+  end
+
+  def test_update_only_status
+    task = create_task
+    run_cli("update", task.id.to_s, "--status", "PENDING")
+    task.reload
+    assert_equal "PENDING", task.status
+    assert_equal "買い物", task.name
+  end
+
+  def test_update_without_options_does_nothing
+    task = create_task
+    before = task.updated_at
+    run_cli("update", task.id.to_s)
+    assert_equal before, task.reload.updated_at
+    assert_match "何もしませんでした", output
+  end
+
+  def test_update_with_invalid_status_fails
+    task = create_task
+    assert_equal 1, run_cli_failure("update", task.id.to_s, "-s", "UNKNOWN")
+    assert_equal "NOT_YET", task.reload.status
+    assert_match "エラー: ステータスは一覧にありません", output
+  end
+
+  def test_update_with_empty_name_fails
+    task = create_task
+    assert_equal 1, run_cli_failure("update", task.id.to_s, "-n", "")
+    assert_equal "買い物", task.reload.name
+  end
+
+  def test_update_missing_task_fails
+    assert_equal 1, run_cli_failure("update", "999", "-n", "掃除")
+    assert_match "ID 999 のタスクは見つかりません", output
+  end
+
+  def test_delete
+    task = create_task
+    run_cli("delete", task.id.to_s)
+    assert_nil Todo::Task.find_by(id: task.id)
+    assert_match "削除しました", output
+  end
+
+  def test_delete_missing_task_fails
+    assert_equal 1, run_cli_failure("delete", "999")
+    assert_match "ID 999 のタスクは見つかりません", output
+  end
+
+  def test_help
+    %w[-h --help].each do |flag|
+      out, = capture_io { run_cli(flag) }
+      %w[create list update delete].each { |command| assert_match "todo #{command}", out }
+    end
+  end
+end

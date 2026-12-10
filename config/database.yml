@@ -1,0 +1,16 @@
+# データベース接続設定
+# 使用する環境は環境変数 TODO_ENV で切り替える（初期値: development）
+# database の相対パスはプロジェクトのルートを起点に解決する
+
+default: &default
+  adapter: sqlite3
+  pool: 5
+  timeout: 5000
+
+development:
+  <<: *default
+  database: db/development.sqlite3
+
+test:
+  <<: *default
+  database: db/test.sqlite3

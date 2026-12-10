@@ -1,0 +1,121 @@
+# frozen_string_literal: true
+
+require "thor"
+
+module Todo
+  # todo コマンドの本体
+  class CLI < Thor
+    # 日時の表示形式
+    TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
+
+    # コマンドが失敗したら終了コード 1 で終わる
+    #
+    # @return [Boolean]
+    def self.exit_on_failure?
+      true
+    end
+
+    # ヘルプに表示するコマンド名
+    #
+    # @return [String]
+    def self.basename
+      "todo"
+    end
+
+    desc "create -n NAME -c CONTENT", "Todoタスクを作成する（ステータスは NOT_YET）"
+    method_option :name, aliases: "-n", type: :string, desc: "タスク名（140文字以下）"
+    method_option :content, aliases: "-c", type: :string, desc: "内容"
+    # Todo タスクを作成する
+    #
+    # @return [void]
+    def create
+      task = Task.new(name: options[:name], content: options[:content])
+      abort_with(task.errors.full_messages) unless task.save
+
+      Todo.logger.info("作成しました: #{format_task(task)}")
+    end
+
+    desc "list [-s STATUS]", "Todoタスクの一覧を表示する（-s 省略時は全件）"
+    method_option :status, aliases: "-s", type: :string, desc: "ステータス（NOT_YET|DONE|PENDING）"
+    # Todo タスクの一覧を表示する
+    #
+    # @return [void]
+    def list
+      tasks = Task.order(:id)
+      if options[:status]
+        abort_with(["ステータスが不正です: #{options[:status]}（#{status_names}）"]) unless Task.statuses.key?(options[:status])
+        tasks = tasks.where(status: options[:status])
+      end
+
+      return Todo.logger.info("タスクはありません") if tasks.empty?
+
+      tasks.each { |task| Todo.logger.info(format_task(task)) }
+    end
+
+    desc "update ID [-n NAME] [-c CONTENT] [-s STATUS]", "Todoタスクを更新する（指定した項目だけ）"
+    method_option :name, aliases: "-n", type: :string, desc: "タスク名（140文字以下）"
+    method_option :content, aliases: "-c", type: :string, desc: "内容"
+    method_option :status, aliases: "-s", type: :string, desc: "ステータス（NOT_YET|DONE|PENDING）"
+    # Todo タスクを更新する
+    #
+    # 更新する項目が1つも指定されなければ何もしない。
+    #
+    # @param id [String] タスクの ID
+    # @return [void]
+    def update(id)
+      task = find_task(id)
+      attrs = options.to_h.slice("name", "content", "status")
+      return Todo.logger.info("更新する項目が指定されていないため、何もしませんでした") if attrs.empty?
+
+      abort_with(task.errors.full_messages) unless task.update(attrs)
+
+      Todo.logger.info("更新しました: #{format_task(task)}")
+    end
+
+    desc "delete ID", "Todoタスクを削除する"
+    # Todo タスクを削除する
+    #
+    # @param id [String] タスクの ID
+    # @return [void]
+    def delete(id)
+      task = find_task(id)
+      task.destroy!
+      Todo.logger.info("削除しました: #{format_task(task)}")
+    end
+
+    private
+
+    # ID でタスクを探す。見つからなければエラー終了する
+    #
+    # @param id [String] タスクの ID
+    # @return [Task]
+    def find_task(id)
+      Task.find_by(id: id) || abort_with(["ID #{id} のタスクは見つかりません"])
+    end
+
+    # エラーメッセージを出力して終了コード 1 で終了する
+    #
+    # @param messages [Array<String>] エラーメッセージ
+    # @return [void]
+    def abort_with(messages)
+      messages.each { |message| Todo.logger.error("エラー: #{message}") }
+      exit(1)
+    end
+
+    # タスクを1行の文字列にする
+    #
+    # @param task [Task]
+    # @return [String]
+    def format_task(task)
+      "[#{task.id}] #{task.name} (#{task.status}) #{task.content} " \
+        "作成: #{task.created_at.strftime(TIME_FORMAT)} 更新: #{task.updated_at.strftime(TIME_FORMAT)}"
+    end
+
+    # 指定できるステータスの一覧
+    #
+    # @return [String]
+    def status_names
+      Task.statuses.keys.join("|")
+    end
+  end
+end
