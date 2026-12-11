@@ -83,6 +83,17 @@ module Todo
       Todo.logger.info("削除しました: #{format_task(task)}")
     end
 
+    desc "server [-p PORT]", "Webアプリケーションを起動する"
+    method_option :port, aliases: "-p", type: :numeric, default: Web::App::DEFAULT_PORT, desc: "ポート番号"
+    # Web アプリケーションを起動する（Ctrl-C で停止）
+    #
+    # @return [void]
+    def server
+      port = options[:port]
+      Todo.logger.info("Webアプリケーションを起動します: http://localhost:#{port}/tasks")
+      Web::App.run!(port: port)
+    end
+
     private
 
     # ID でタスクを探す。見つからなければエラー終了する

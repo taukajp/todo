@@ -1,0 +1,27 @@
+<form action="<%= action %>" method="post" class="mt-6 space-y-4">
+  <% if method != "POST" %>
+    <input type="hidden" name="_method" value="<%= method %>">
+  <% end %>
+  <div>
+    <label for="name" class="block text-sm font-semibold">タスク名</label>
+    <input id="name" name="name" type="text" value="<%= task.name %>" maxlength="140" class="mt-1 w-full rounded border border-gray-300 bg-white p-2">
+  </div>
+  <div>
+    <label for="content" class="block text-sm font-semibold">内容</label>
+    <textarea id="content" name="content" rows="4" class="mt-1 w-full rounded border border-gray-300 bg-white p-2"><%= task.content %></textarea>
+  </div>
+  <% if show_status %>
+    <div>
+      <label for="status" class="block text-sm font-semibold">ステータス</label>
+      <select id="status" name="status" class="mt-1 rounded border border-gray-300 bg-white p-2">
+        <% Todo::Task.statuses.each_key do |status| %>
+          <option value="<%= status %>" <%= "selected" if task.status == status %>><%= status %></option>
+        <% end %>
+      </select>
+    </div>
+  <% end %>
+  <div class="flex items-center gap-4">
+    <button type="submit" class="rounded bg-sky-600 px-4 py-2 text-white hover:bg-sky-700"><%= submit_label %></button>
+    <a href="/tasks" class="text-sm text-gray-600 underline">一覧に戻る</a>
+  </div>
+</form>

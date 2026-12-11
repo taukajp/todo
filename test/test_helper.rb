@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 ENV["TODO_ENV"] = "test"
+ENV["APP_ENV"] = "test"
 
 require "minitest/autorun"
 require "stringio"

@@ -1,10 +1,11 @@
 # todo
 
-Ruby 製の Todo 管理 CLI ツールです。タスクの作成・一覧・更新・削除ができます。
+Ruby 製の Todo 管理ツールです。CLI と Web 画面の両方から、タスクの作成・一覧・更新・削除ができます。
 
 - Ruby 4.0.x
 - [Thor](https://github.com/rails/thor)（コマンドライン引数）
 - Active Record + SQLite3（データベース）
+- Sinatra + erb + Tailwind CSS（Web 画面、サーバーは Puma）
 - minitest（テスト）
 - YARD（ドキュメント）
 
@@ -62,6 +63,15 @@ todo --help
 todo help <コマンド>       # コマンドごとのヘルプ
 ```
 
+### Web アプリケーションの起動
+
+```sh
+todo server                # http://localhost:4567/tasks で起動
+todo server -p 8080        # ポート番号を指定
+```
+
+`Ctrl-C` で停止します。`bundle exec rackup` でも起動できます（`config.ru`）。
+
 ### 実行例
 
 ```console
@@ -75,6 +85,24 @@ $ todo create -n "" -c ""
 ```
 
 エラーのときは終了コード `1` で終了します。
+
+## Web アプリケーション
+
+| 画面 | ルーティング | パラメータ |
+| --- | --- | --- |
+| 一覧画面 | `GET /tasks` | `status`（省略・不正な値のときは全件） |
+| 作成画面 | `GET /tasks/new` | なし |
+| 作成 | `POST /tasks` | `name`, `content` |
+| 編集画面 | `GET /tasks/:id/edit` | なし |
+| 編集 | `PUT /tasks/:id` | `name`, `content`, `status` |
+| 削除 | `DELETE /tasks/:id` | なし |
+
+- `GET /` は `/tasks` へリダイレクトします。作成・編集・削除に成功したときも `/tasks` へ移動します。
+- 画面上部のナビゲーションから、ステータスごとの一覧に切り替えられます。
+- 削除の前に確認ダイアログが出ます。
+- 入力エラーは、作成画面・編集画面のタイトルの下に日本語で表示されます。
+- HTML フォームからの PUT / DELETE は、隠しフィールド `_method` で送ります。
+- Tailwind CSS は CDN から読み込むため、画面の表示にはインターネット接続が必要です。
 
 ## ステータス
 
@@ -119,9 +147,12 @@ config/
   database.yml        # データベース設定
   locales/ja.yml      # 日本語の翻訳ファイル
 db/                   # SQLite3 のデータベースファイル
+config.ru             # rackup 用の設定
 exe/todo              # 実行ファイル
 lib/todo/
   cli.rb              # コマンドの定義（Thor）
+  web/app.rb          # Web アプリケーション（Sinatra）
+  web/views/          # 画面のテンプレート（erb）
   database.rb         # データベース接続とテーブル作成
   locale.rb           # 翻訳ファイルの読み込み
   logger.rb           # 出力用の Logger
