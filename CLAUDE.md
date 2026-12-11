@@ -9,7 +9,7 @@ RubyによるTodo管理アプリケーション
 - DB：SQLite3
 - テストツール：minitest
 - Webフレームワーク：Sinatra（詳細は「Webアプリケーション」を参照）
-- ドキュメント：YARD（Ruby 4.0 では `irb` が標準で入らず YARD が警告を出すため、`irb` を Gemfile に追加している）
+- `irb` を Gemfile に追加（Ruby 4.0 では標準で入らず、YARD が警告を出すため）
 
 ## 実装方針
 
