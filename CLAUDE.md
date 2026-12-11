@@ -8,13 +8,14 @@ RubyによるTodo管理アプリケーション
 - RubyGemsで実装
 - DB：SQLite3
 - テストツール：minitest
-- Webフレームワーク：Sinatra（テンプレートエンジン：erb、cssフレームワーク：Tailwind CSS、Webサーバー：Puma）
+- Webフレームワーク：Sinatra（詳細は「Webアプリケーション」を参照）
+- ドキュメント：YARD（Ruby 4.0 では `irb` が標準で入らず YARD が警告を出すため、`irb` を Gemfile に追加している）
 
 ## 実装方針
 
 - CLIアプリケーション、及び、Webアプリケーションで実装
 - コマンドライン引数は `Thor` gemを使う
-- Todoタスクの作成、Todoタスクの一覧、Todoタスクの更新、Todoタスクの削除、Todoタスクのヘルプを実装
+- Todoタスクの作成、Todoタスクの一覧、Todoタスクの更新、Todoタスクの削除、Todoタスクのヘルプ、Webアプリケーションの起動を実装
 - 以下のコマンドで実装
   - Todoタスクの作成
     - `todo create -n[--name] <タスク名> -c[--content] <内容>`
@@ -29,6 +30,9 @@ RubyによるTodo管理アプリケーション
     - `todo delete <id>`
   - Todoタスクのヘルプ
     - `todo -h[--help]`
+  - Webアプリケーションの起動
+    - `todo server -p[--port] <ポート番号>`
+      - 省略時のポート番号は 4567（Sinatra の初期値）
 - データベース
   - `Active Record` gemを使う
   - tasksテーブル
@@ -50,6 +54,7 @@ RubyによるTodo管理アプリケーション
   - name: 必須。140文字以下
   - content: 必須
   - status: 必須（許可された値のみ）
+- エラーメッセージは日本語で表示する（翻訳ファイル: config/locales/ja.yml）
 
 ## Webアプリケーション
 
@@ -73,6 +78,8 @@ RubyによるTodo管理アプリケーション
 - `GET /` は `/tasks` へリダイレクト
 - 一覧の `status` は `NOT_YET|DONE|PENDING`。省略したとき、または不正な値のときは全件表示
 - 作成・編集・削除に成功したら `/tasks` へリダイレクト
+- 作成・編集で入力エラーのときは、ステータスコード 422 で同じ画面を表示し直す
+- 存在しない id を指定したときは 404 を返す
 - HTMLフォームは GET / POST しか送れないため、PUT / DELETE は Sinatra の `method_override`（隠しフィールド `_method`）で送る
 
 ### 特記事項
@@ -82,9 +89,7 @@ RubyによるTodo管理アプリケーション
 - 一覧画面の各行の右端に、`編集ボタン`、`削除ボタン`を配置
 - 削除時にダイアログで警告メッセージを表示
 - 作成画面と編集画面のタイトルの下に、エラーメッセージを表示
-- コマンドライン引数に`server`を追加し、Webアプリケーションを起動する
-  - `todo server -p[--port] <ポート番号>`
-    - 省略時のポート番号は 4567（Sinatra の初期値）
+- 起動は `todo server`（「実装方針」のコマンド一覧を参照）
 
 ## コーディング規約
 
