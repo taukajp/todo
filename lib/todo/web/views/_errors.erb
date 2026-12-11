@@ -1,0 +1,7 @@
+<% if task.errors.any? %>
+  <ul class="mt-3 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-700">
+    <% task.errors.full_messages.each do |message| %>
+      <li><%= message %></li>
+    <% end %>
+  </ul>
+<% end %>

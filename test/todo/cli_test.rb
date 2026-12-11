@@ -138,10 +138,31 @@ class CLITest < TodoTestCase
     assert_match "ID 999 のタスクは見つかりません", output
   end
 
+  def test_server_uses_default_port
+    assert_equal({ port: 4567 }, run_server("server"))
+    assert_match "http://localhost:4567/tasks", output
+  end
+
+  def test_server_with_port_option
+    assert_equal({ port: 8080 }, run_server("server", "-p", "8080"))
+    assert_equal({ port: 9090 }, run_server("server", "--port", "9090"))
+  end
+
+  # Web::App.run! を差し替えて server コマンドを実行し、渡された引数を返す
+  def run_server(*args)
+    received = nil
+    app = Todo::Web::App.singleton_class
+    app.define_method(:run!) { |**opts| received = opts }
+    run_cli(*args)
+    received
+  ensure
+    app.remove_method(:run!)
+  end
+
   def test_help
     %w[-h --help].each do |flag|
       out, = capture_io { run_cli(flag) }
-      %w[create list update delete].each { |command| assert_match "todo #{command}", out }
+      %w[create list update delete server].each { |command| assert_match "todo #{command}", out }
     end
   end
 end
