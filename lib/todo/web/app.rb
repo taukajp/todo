@@ -24,6 +24,8 @@ module Todo
       set :erb, escape_html: true
       set :method_override, true
       set :server, "puma"
+      # 成功メッセージを次の画面へ渡すために使う（Cookie は同じホストの他のアプリと名前を分ける）
+      set :sessions, key: "todo.session", same_site: :lax
 
       after do
         ActiveRecord::Base.connection_handler.clear_active_connections!
@@ -35,8 +37,32 @@ module Todo
         # @return [Array<Array(String, String, String, nil)>]
         def nav_items
           LIST_TITLES.map do |status, title|
-            [title, status ? "/tasks?status=#{status}" : "/tasks", status]
+            [title, list_path(status), status]
           end
+        end
+
+        # 一覧画面のパス
+        #
+        # @param status [String, nil] 絞り込むステータス。nil なら全件
+        # @return [String]
+        def list_path(status)
+          status ? "/tasks?status=#{status}" : "/tasks"
+        end
+
+        # 操作後に戻る一覧の絞り込みを付けたパス
+        #
+        # @param path [String]
+        # @param filter [String, nil] 絞り込んでいるステータス
+        # @return [String]
+        def with_filter(path, filter)
+          filter ? "#{path}?filter=#{filter}" : path
+        end
+
+        # 操作後に戻る一覧の絞り込み。不正な値は無視する
+        #
+        # @return [String, nil]
+        def return_filter
+          params[:filter] if Task.statuses.key?(params[:filter])
         end
 
         # 日時を画面表示用の文字列にする
@@ -56,6 +82,7 @@ module Todo
       get "/tasks" do
         @status = Task.statuses.key?(params[:status]) ? params[:status] : nil
         @title = LIST_TITLES.fetch(@status)
+        @notice = session.delete(:notice)
         @tasks = Task.order(:id)
         @tasks = @tasks.where(status: @status) if @status
         erb :index
@@ -68,7 +95,7 @@ module Todo
 
       post "/tasks" do
         @task = Task.new(name: params[:name], content: params[:content])
-        return redirect("/tasks") if @task.save
+        return redirect_to_list("タスク「#{@task.name}」を作成しました") if @task.save
 
         status 422
         erb :new
@@ -81,15 +108,18 @@ module Todo
 
       put "/tasks/:id" do
         @task = find_task
-        return redirect("/tasks") if @task.update(params.slice("name", "content", "status"))
+        if @task.update(params.slice("name", "content", "status"))
+          return redirect_to_list("タスク「#{@task.name}」を更新しました")
+        end
 
         status 422
         erb :edit
       end
 
       delete "/tasks/:id" do
-        find_task.destroy!
-        redirect "/tasks"
+        task = find_task
+        task.destroy!
+        redirect_to_list("タスク「#{task.name}」を削除しました")
       end
 
       not_found do
@@ -98,6 +128,15 @@ module Todo
       end
 
       private
+
+      # 成功メッセージを保存し、元の絞り込みの一覧へリダイレクトする
+      #
+      # @param notice [String] 一覧画面に1回だけ表示するメッセージ
+      # @return [void]
+      def redirect_to_list(notice)
+        session[:notice] = notice
+        redirect list_path(return_filter)
+      end
 
       # URL の id でタスクを探す。見つからなければ 404 にする
       #
