@@ -115,6 +115,8 @@ module Todo
       port = options[:port]
       Todo.logger.info("Webアプリケーションを起動します: http://localhost:#{port}/tasks")
       Web::App.run!(port: port)
+    rescue Errno::EADDRINUSE
+      abort_with(["ポート #{port} は使用中です。-p で別のポート番号を指定してください"])
     end
 
     private

@@ -182,11 +182,22 @@ class CLITest < TodoTestCase
     assert_equal({ port: 9090 }, run_server("server", "--port", "9090"))
   end
 
+  def test_server_with_port_in_use_fails
+    error = assert_raises(SystemExit) { run_server("server", "-p", "8080") { raise Errno::EADDRINUSE } }
+    assert_equal 1, error.status
+    assert_match "エラー: ポート 8080 は使用中です。-p で別のポート番号を指定してください", output
+  end
+
   # Web::App.run! を差し替えて server コマンドを実行し、渡された引数を返す
+  #
+  # ブロックを渡すと、run! の中で実行する（起動の失敗を再現するため）。
   def run_server(*args)
     received = nil
     app = Todo::Web::App.singleton_class
-    app.define_method(:run!) { |**opts| received = opts }
+    app.define_method(:run!) do |**opts|
+      received = opts
+      yield if block_given?
+    end
     run_cli(*args)
     received
   ensure
