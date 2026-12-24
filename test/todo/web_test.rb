@@ -226,6 +226,20 @@ class WebTest < TodoTestCase
     assert_equal ["買い物", "牛乳を買う", "DONE"], [task.name, task.content, task.status]
   end
 
+  def test_form_shows_required_labels_and_length_hint
+    task = create_task
+    ["/tasks/new", "/tasks/#{task.id}/edit"].each do |path|
+      get path
+      body = last_response.body
+      { "name" => "タスク名", "content" => "内容" }.each do |id, label|
+        assert_match %r{<label for="#{id}"[^>]*>#{label} <span[^>]*>必須</span></label>}, body
+        assert_match(/<(input|textarea) id="#{id}"[^>]* aria-required="true"/, body)
+      end
+      assert_match(/<input id="name"[^>]* maxlength="140"[^>]* aria-describedby="name-hint"/, body)
+      assert_match(/<p id="name-hint"[^>]*>140文字以内で入力してください</, body)
+    end
+  end
+
   def test_form_keeps_filter
     task = create_task
     ["/tasks/new", "/tasks/#{task.id}/edit"].each do |path|

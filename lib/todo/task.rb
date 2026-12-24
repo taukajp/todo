@@ -21,9 +21,12 @@ module Todo
     # ステータスと DB に保存する数値の対応
     STATUSES = { NOT_YET: 0, DONE: 1, PENDING: 2 }.freeze
 
+    # タスク名の最大文字数
+    NAME_MAX_LENGTH = 140
+
     enum :status, STATUSES, validate: true, scopes: false, instance_methods: false
 
-    validates :name, presence: true, length: { maximum: 140 }
+    validates :name, presence: true, length: { maximum: NAME_MAX_LENGTH }
     validates :content, presence: true
     validates :status, presence: true
 
