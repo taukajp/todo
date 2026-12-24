@@ -104,6 +104,15 @@ class WebTest < TodoTestCase
     assert_equal 0, Todo::Task.count
   end
 
+  def test_navigation_highlights_only_on_index
+    selected = /text-sky-300 font-semibold">All Tasks</
+    get "/tasks"
+    assert_match selected, last_response.body
+    post "/tasks", name: "", content: ""
+    assert_equal 422, last_response.status
+    refute_match selected, last_response.body
+  end
+
   def test_edit
     task = create_task
     get "/tasks/#{task.id}/edit"
