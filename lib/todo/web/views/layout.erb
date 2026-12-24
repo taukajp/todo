@@ -11,7 +11,7 @@
     <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 px-4 py-2 md:py-3">
       <a href="/tasks" class="inline-flex min-h-11 w-full items-center text-lg font-bold md:min-h-0 md:w-auto">Todo Application</a>
       <% nav_items.each do |title, href, status| %>
-        <a href="<%= href %>" class="inline-flex min-h-11 items-center text-sm whitespace-nowrap hover:text-sky-300 md:min-h-0 <%= 'text-sky-300 font-semibold' if request.path_info == '/tasks' && status == @status %>"><%= title %></a>
+        <a href="<%= href %>" class="inline-flex min-h-11 items-center text-sm whitespace-nowrap hover:text-sky-300 md:min-h-0 <%= 'text-sky-300 font-semibold' if request.get? && request.path_info == '/tasks' && status == @status %>"><%= title %></a>
       <% end %>
     </div>
   </nav>
