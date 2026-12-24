@@ -70,6 +70,15 @@ class TaskTest < TodoTestCase
     assert_includes task.errors.full_messages, "タスク名は140文字以内で入力してください"
   end
 
+  def test_find_by_input_id
+    task = build
+    task.save!
+    assert_equal task, Todo::Task.find_by_input_id(task.id.to_s)
+    ["#{task.id}abc", "#{task.id}.5", " #{task.id}", "#{task.id}\n", "-#{task.id}", "abc", "", nil].each do |id|
+      assert_nil Todo::Task.find_by_input_id(id), "#{id.inspect} でタスクが見つかりました"
+    end
+  end
+
   def test_timestamps_are_set
     task = build
     task.save!
