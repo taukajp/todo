@@ -60,8 +60,8 @@ class CLITest < TodoTestCase
     create_task(name: "A")
     create_task(name: "B", status: "DONE")
     run_cli("list")
-    assert_match "A (NOT_YET)", output
-    assert_match "B (DONE)", output
+    assert_match(/NOT_YET +A /, output)
+    assert_match(/DONE +B /, output)
   end
 
   def test_list_filtered_by_status
@@ -69,15 +69,42 @@ class CLITest < TodoTestCase
     create_task(name: "B", status: "DONE")
     create_task(name: "C", status: "PENDING")
     run_cli("list", "-s", "DONE")
-    assert_match "B (DONE)", output
-    refute_match "A (NOT_YET)", output
-    refute_match "C (PENDING)", output
+    assert_match(/DONE +B /, output)
+    refute_match(/NOT_YET +A /, output)
+    refute_match(/PENDING +C /, output)
   end
 
   def test_list_with_long_option
     create_task(name: "C", status: "PENDING")
     run_cli("list", "--status", "PENDING")
-    assert_match "C (PENDING)", output
+    assert_match(/PENDING +C /, output)
+  end
+
+  def test_list_shows_aligned_table_without_truncation
+    create_task(name: "買い物", content: "牛乳\n卵", status: "DONE")
+    create_task(name: "A", content: "あ" * 200)
+    capture_io { run_cli("list") }
+    header, first, second = output.lines(chomp: true)
+    assert_match(/ID +ステータス +タスク名 +内容 +更新日時\z/, header)
+    assert_includes first, "牛乳 卵"
+    assert_includes second, "あ" * 200
+  end
+
+  def test_list_truncates_to_terminal_width
+    create_task(content: "あ" * 200)
+    # 幅が 0 のとき（端末の幅が分からないとき）は 80 桁とみなす
+    { 100 => 100, 0 => 80 }.each do |columns, width|
+      expected = Todo::TaskTable.new(Todo::Task.all, width: width).lines
+      @log.truncate(0)
+      @log.rewind
+      capture_io do
+        $stdout.define_singleton_method(:tty?) { true }
+        $stdout.define_singleton_method(:winsize) { [24, columns] }
+        run_cli("list")
+      end
+      assert_equal expected, output.lines(chomp: true)
+      assert_includes output, "…"
+    end
   end
 
   def test_list_empty

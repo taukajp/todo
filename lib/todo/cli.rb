@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "io/console"
 require "thor"
 
 module Todo
@@ -12,6 +13,9 @@ module Todo
     #
     # 指定しないと Thor がオプション名（"name" など）を値にするため、空文字にして入力エラーにする。
     MISSING_VALUE = ""
+
+    # 端末の幅が分からないときに使う桁数
+    DEFAULT_TERMINAL_WIDTH = 80
 
     # 指定できるポート番号の範囲
     PORT_RANGE = (1..65_535)
@@ -65,6 +69,8 @@ module Todo
     method_option :status, aliases: "-s", type: :string, lazy_default: MISSING_VALUE, desc: "ステータス（NOT_YET|DONE|PENDING）"
     # Todo タスクの一覧を表示する
     #
+    # 端末に出力するときは、端末の幅に合わせて長いタスク名と内容を省略する。
+    #
     # @return [void]
     def list
       tasks = Task.order(:id)
@@ -75,7 +81,7 @@ module Todo
 
       return Todo.logger.info("タスクはありません") if tasks.empty?
 
-      tasks.each { |task| Todo.logger.info(format_task(task)) }
+      TaskTable.new(tasks, width: terminal_width).lines.each { |line| Todo.logger.info(line) }
     end
 
     desc "update ID [-n NAME] [-c CONTENT] [-s STATUS]", "Todoタスクを更新する（指定した項目だけ）"
@@ -145,6 +151,16 @@ module Todo
     def abort_with(messages)
       messages.each { |message| Todo.logger.error("エラー: #{message}") }
       exit(1)
+    end
+
+    # 出力先の端末の幅
+    #
+    # @return [Integer, nil] 桁数。出力先が端末でなければ nil
+    def terminal_width
+      return unless $stdout.tty?
+
+      columns = $stdout.winsize.last
+      columns.positive? ? columns : DEFAULT_TERMINAL_WIDTH
     end
 
     # タスクを1行の文字列にする

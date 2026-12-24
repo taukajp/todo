@@ -23,6 +23,7 @@ RubyによるTodo管理アプリケーション
   - Todoタスクの一覧
     - `todo list -s[--status] <ステータス:(NOT_YET|DONE|PENDING)>`
       - 省略したら全件表示
+      - ID・ステータス・タスク名・内容・更新日時を、列をそろえた表で表示。端末に出力するときだけ、幅に合わせて長いタスク名と内容を省略する
   - Todoタスクの更新
     - `todo update <id> -n[--name] <タスク名> -c[--content] <内容> -s[--status] <ステータス:(NOT_YET|DONE|PENDING)>`
       - `id` だけは必須。更新する項目を1つも指定しなかったときは何もしない
