@@ -194,6 +194,17 @@ class WebTest < TodoTestCase
     refute_includes last_response.body, "filter"
   end
 
+  def test_index_shows_status_badges_in_different_colors
+    colors = Todo::Web::App::STATUS_COLORS
+    assert_equal Todo::Task.statuses.keys, colors.keys
+    assert_equal colors.size, colors.values.uniq.size
+    colors.each_key { |status| create_task(status: status) }
+    get "/tasks"
+    colors.each do |status, color|
+      assert_match %r{<span class="[^"]*#{color}">#{status}</span>}, last_response.body
+    end
+  end
+
   def test_index_shows_done_button_only_for_unfinished_tasks
     %w[NOT_YET PENDING].each do |status|
       create_task(status: status)
