@@ -257,6 +257,30 @@ class CLITest < TodoTestCase
     end
   end
 
+  def test_help_is_japanese_and_not_truncated
+    out, = capture_io { run_cli("help") }
+    Todo::CLI.all_commands.each_value { |command| assert_includes out, "      #{command.description}\n" }
+    refute_match(/Commands:|Describe|tree|\.\.\./, out)
+  end
+
+  def test_command_help_is_japanese
+    out, = capture_io { run_cli("help", "server") }
+    assert_equal <<~HELP, out
+      Webアプリケーションを起動する
+
+      使い方:
+        todo server [-p PORT]
+
+      オプション:
+        -p, [--port=N]  ポート番号（初期値: 4567）
+    HELP
+  end
+
+  def test_help_for_unknown_command_fails
+    _, err = capture_io { assert_equal 1, run_cli_failure("help", "lst") }
+    assert_match "lst", err
+  end
+
   def test_command_help
     %w[create list update delete server].each do |command|
       expected, = capture_io { run_cli("help", command) }
