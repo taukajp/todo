@@ -61,7 +61,7 @@ class TaskTest < TodoTestCase
     messages = task.errors.full_messages
     assert_includes messages, "タスク名を入力してください"
     assert_includes messages, "内容を入力してください"
-    assert_includes messages, "ステータスは一覧にありません"
+    assert_includes messages, "ステータスは #{Todo::Task.statuses.keys.join("|")} のいずれかを指定してください"
   end
 
   def test_too_long_message_is_japanese

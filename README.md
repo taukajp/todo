@@ -61,6 +61,7 @@ todo delete <id>
 todo -h
 todo --help
 todo help <コマンド>       # コマンドごとのヘルプ
+todo <コマンド> -h         # 同上（--help も可）
 ```
 
 ### Web アプリケーションの起動

@@ -125,7 +125,7 @@ class CLITest < TodoTestCase
     task = create_task
     assert_equal 1, run_cli_failure("update", task.id.to_s, "-s", "UNKNOWN")
     assert_equal "NOT_YET", task.reload.status
-    assert_match "エラー: ステータスは一覧にありません", output
+    assert_match "エラー: ステータスは NOT_YET|DONE|PENDING のいずれかを指定してください", output
   end
 
   def test_update_with_empty_name_fails
@@ -198,5 +198,27 @@ class CLITest < TodoTestCase
       out, = capture_io { run_cli(flag) }
       %w[create list update delete server].each { |command| assert_match "todo #{command}", out }
     end
+  end
+
+  def test_command_help
+    %w[create list update delete server].each do |command|
+      expected, = capture_io { run_cli("help", command) }
+      assert_match "todo #{command}", expected
+      %w[-h --help].each do |flag|
+        out, = capture_io { run_cli(command, flag) }
+        assert_equal expected, out
+      end
+    end
+  end
+
+  def test_command_help_does_not_run_command
+    task = create_task
+    capture_io do
+      run_cli("delete", task.id.to_s, "--help")
+      run_cli("update", task.id.to_s, "-s", "DONE", "-h")
+      run_cli("create", "-n", "掃除", "-c", "部屋", "-h")
+    end
+    assert_equal [task], Todo::Task.all.to_a
+    assert_equal "NOT_YET", task.reload.status
   end
 end
