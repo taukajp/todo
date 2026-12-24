@@ -104,6 +104,13 @@ class WebTest < TodoTestCase
     assert_includes last_response.body, '<option value="NOT_YET" selected>'
   end
 
+  # HTML では <textarea> 直後の改行が1つ無視されるため、内容の改行とは別に1つ必要
+  def test_edit_keeps_leading_newline_in_content
+    task = create_task(content: "\n牛乳を買う")
+    get "/tasks/#{task.id}/edit"
+    assert_match %r{<textarea[^>]*>\n\n牛乳を買う</textarea>}, last_response.body
+  end
+
   def test_edit_missing_task_returns_404
     get "/tasks/999/edit"
     assert_equal 404, last_response.status
