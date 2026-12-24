@@ -43,6 +43,14 @@ class CLITest < TodoTestCase
     assert_equal 0, Todo::Task.count
   end
 
+  def test_create_with_missing_option_value_fails
+    assert_equal 1, run_cli_failure("create", "-n", "-c", "牛乳を買う")
+    assert_match "エラー: タスク名を入力してください", output
+    assert_equal 1, run_cli_failure("create", "-n", "買い物", "-c")
+    assert_match "エラー: 内容を入力してください", output
+    assert_equal 0, Todo::Task.count
+  end
+
   def test_create_with_too_long_name_fails
     assert_equal 1, run_cli_failure("create", "-n", "あ" * 141, "-c", "内容")
     assert_equal 0, Todo::Task.count
@@ -80,6 +88,11 @@ class CLITest < TodoTestCase
   def test_list_with_invalid_status_fails
     assert_equal 1, run_cli_failure("list", "-s", "UNKNOWN")
     assert_match "ステータスが不正です", output
+  end
+
+  def test_list_with_missing_status_value_fails
+    assert_equal 1, run_cli_failure("list", "-s")
+    assert_match "ステータスが不正です: （NOT_YET|DONE|PENDING）", output
   end
 
   def test_update_all_fields
@@ -121,6 +134,20 @@ class CLITest < TodoTestCase
     assert_equal "買い物", task.reload.name
   end
 
+  def test_update_with_missing_option_value_fails
+    task = create_task
+    %w[-n -c -s].each { |flag| assert_equal 1, run_cli_failure("update", task.id.to_s, flag) }
+    task.reload
+    assert_equal ["買い物", "牛乳を買う", "NOT_YET"], [task.name, task.content, task.status]
+  end
+
+  def test_update_with_malformed_id_fails
+    task = create_task
+    assert_equal 1, run_cli_failure("update", "#{task.id}abc", "-s", "DONE")
+    assert_equal "NOT_YET", task.reload.status
+    assert_match "ID #{task.id}abc のタスクは見つかりません", output
+  end
+
   def test_update_missing_task_fails
     assert_equal 1, run_cli_failure("update", "999", "-n", "掃除")
     assert_match "ID 999 のタスクは見つかりません", output
@@ -131,6 +158,13 @@ class CLITest < TodoTestCase
     run_cli("delete", task.id.to_s)
     assert_nil Todo::Task.find_by(id: task.id)
     assert_match "削除しました", output
+  end
+
+  def test_delete_with_malformed_id_fails
+    task = create_task
+    assert_equal 1, run_cli_failure("delete", "#{task.id}abc")
+    assert Todo::Task.exists?(task.id)
+    assert_match "ID #{task.id}abc のタスクは見つかりません", output
   end
 
   def test_delete_missing_task_fails

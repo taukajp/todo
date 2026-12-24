@@ -180,6 +180,18 @@ class WebTest < TodoTestCase
     assert_nil Todo::Task.find_by(id: task.id)
   end
 
+  def test_malformed_id_returns_404
+    task = create_task
+    path = "/tasks/#{task.id}abc"
+    get "#{path}/edit"
+    assert_equal 404, last_response.status
+    put path, status: "DONE"
+    assert_equal 404, last_response.status
+    delete path
+    assert_equal 404, last_response.status
+    assert_equal "NOT_YET", task.reload.status
+  end
+
   def test_delete_missing_task_returns_404
     delete "/tasks/999"
     assert_equal 404, last_response.status

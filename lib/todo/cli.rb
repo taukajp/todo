@@ -8,6 +8,11 @@ module Todo
     # 日時の表示形式
     TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 
+    # オプションの値が省略されたときの値
+    #
+    # 指定しないと Thor がオプション名（"name" など）を値にするため、空文字にして入力エラーにする。
+    MISSING_VALUE = ""
+
     # コマンドが失敗したら終了コード 1 で終わる
     #
     # @return [Boolean]
@@ -23,8 +28,8 @@ module Todo
     end
 
     desc "create -n NAME -c CONTENT", "Todoタスクを作成する（ステータスは NOT_YET）"
-    method_option :name, aliases: "-n", type: :string, desc: "タスク名（140文字以下）"
-    method_option :content, aliases: "-c", type: :string, desc: "内容"
+    method_option :name, aliases: "-n", type: :string, lazy_default: MISSING_VALUE, desc: "タスク名（140文字以下）"
+    method_option :content, aliases: "-c", type: :string, lazy_default: MISSING_VALUE, desc: "内容"
     # Todo タスクを作成する
     #
     # @return [void]
@@ -36,7 +41,7 @@ module Todo
     end
 
     desc "list [-s STATUS]", "Todoタスクの一覧を表示する（-s 省略時は全件）"
-    method_option :status, aliases: "-s", type: :string, desc: "ステータス（NOT_YET|DONE|PENDING）"
+    method_option :status, aliases: "-s", type: :string, lazy_default: MISSING_VALUE, desc: "ステータス（NOT_YET|DONE|PENDING）"
     # Todo タスクの一覧を表示する
     #
     # @return [void]
@@ -53,9 +58,9 @@ module Todo
     end
 
     desc "update ID [-n NAME] [-c CONTENT] [-s STATUS]", "Todoタスクを更新する（指定した項目だけ）"
-    method_option :name, aliases: "-n", type: :string, desc: "タスク名（140文字以下）"
-    method_option :content, aliases: "-c", type: :string, desc: "内容"
-    method_option :status, aliases: "-s", type: :string, desc: "ステータス（NOT_YET|DONE|PENDING）"
+    method_option :name, aliases: "-n", type: :string, lazy_default: MISSING_VALUE, desc: "タスク名（140文字以下）"
+    method_option :content, aliases: "-c", type: :string, lazy_default: MISSING_VALUE, desc: "内容"
+    method_option :status, aliases: "-s", type: :string, lazy_default: MISSING_VALUE, desc: "ステータス（NOT_YET|DONE|PENDING）"
     # Todo タスクを更新する
     #
     # 更新する項目が1つも指定されなければ何もしない。
@@ -101,7 +106,7 @@ module Todo
     # @param id [String] タスクの ID
     # @return [Task]
     def find_task(id)
-      Task.find_by(id: id) || abort_with(["ID #{id} のタスクは見つかりません"])
+      Task.find_by_input_id(id) || abort_with(["ID #{id} のタスクは見つかりません"])
     end
 
     # エラーメッセージを出力して終了コード 1 で終了する

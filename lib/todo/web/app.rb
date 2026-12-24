@@ -103,7 +103,7 @@ module Todo
       #
       # @return [Task]
       def find_task
-        Task.find_by(id: params[:id]) || halt(404)
+        Task.find_by_input_id(params[:id]) || halt(404)
       end
     end
   end
