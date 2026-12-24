@@ -45,11 +45,75 @@ module Todo
       true
     end
 
+    # コマンドの一覧を表示する
+    #
+    # Thor の表示は見出しが英語で、長い説明を途中で切るため、説明を次の行に置いて全文を表示する。
+    #
+    # @param shell [Thor::Shell::Basic] 出力先
+    # @param _subcommand [Boolean] 使わない（Thor の呼び出しに合わせるため）
+    # @return [void]
+    def self.help(shell, _subcommand = false)
+      shell.say "コマンド:"
+      all_commands.values.reject(&:hidden?).sort_by(&:name).each do |command|
+        shell.say "  #{banner(command)}"
+        shell.say "      #{command.description}"
+      end
+      shell.say
+      shell.say "オプションの説明は「#{basename} help COMMAND」または「#{basename} COMMAND -h」で表示します"
+    end
+
+    # 1つのコマンドの使い方を表示する
+    #
+    # @param shell [Thor::Shell::Basic] 出力先
+    # @param command_name [String] コマンド名
+    # @return [void]
+    def self.command_help(shell, command_name)
+      name = normalize_command_name(command_name)
+      command = all_commands[name] || handle_no_command_error(name)
+
+      shell.say command.description
+      shell.say
+      shell.say "使い方:"
+      shell.say "  #{banner(command)}"
+      print_options(shell, command.options.values)
+    end
+
+    # オプションの説明を表示する
+    #
+    # @param shell [Thor::Shell::Basic] 出力先
+    # @param options [Array<Thor::Option>]
+    # @return [void]
+    def self.print_options(shell, options)
+      return if options.empty?
+
+      rows = options.map do |option|
+        default = "（初期値: #{option.default}）" if option.default
+        [option.usage, "#{option.description}#{default}"]
+      end
+      shell.say
+      shell.say "オプション:"
+      shell.print_table(rows, indent: 2)
+    end
+    private_class_method :print_options
+
     # ヘルプに表示するコマンド名
     #
     # @return [String]
     def self.basename
       "todo"
+    end
+
+    # Thor が用意するコマンドのうち、使わないものを外す
+    remove_command :tree
+
+    desc "help [COMMAND]", "コマンドの一覧、または指定したコマンドの使い方を表示する"
+    # ヘルプを表示する
+    #
+    # @param command [String, nil] コマンド名。省略したらコマンドの一覧
+    # @param subcommand [Boolean] 使わない（Thor の呼び出しに合わせるため）
+    # @return [void]
+    def help(command = nil, subcommand = false)
+      super
     end
 
     desc "create -n NAME -c CONTENT", "Todoタスクを作成する（ステータスは NOT_YET）"
