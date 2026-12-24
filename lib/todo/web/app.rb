@@ -85,12 +85,12 @@ module Todo
         redirect "/tasks"
       end
 
-      # 一覧画面。status が正しい値なら絞り込み、それ以外は全件を表示する
+      # 一覧画面。status が正しい値なら絞り込み、それ以外は全件を、新しい順に表示する
       get "/tasks" do
         @status = Task.statuses.key?(params[:status]) ? params[:status] : nil
         @title = LIST_TITLES.fetch(@status)
         @notice = session.delete(:notice)
-        @tasks = Task.order(:id)
+        @tasks = Task.order(id: :desc)
         @tasks = @tasks.where(status: @status) if @status
         erb :index
       end
