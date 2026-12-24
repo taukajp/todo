@@ -188,6 +188,25 @@ class CLITest < TodoTestCase
     assert_match "エラー: ポート 8080 は使用中です。-p で別のポート番号を指定してください", output
   end
 
+  def test_server_without_port_permission_fails
+    error = assert_raises(SystemExit) { run_server("server", "-p", "80") { raise Errno::EACCES } }
+    assert_equal 1, error.status
+    assert_match "エラー: ポート 80 を使う権限がありません。-p で別のポート番号を指定してください", output
+  end
+
+  def test_server_with_invalid_port_fails
+    %w[0 -1 65536 1.5].each do |port|
+      error = assert_raises(SystemExit) { run_server("server", "-p", port) { flunk "起動してしまいました" } }
+      assert_equal 1, error.status
+      assert_match "エラー: ポート番号が不正です: #{port}（1〜65535 の整数）", output
+    end
+    refute_match "起動します", output
+  end
+
+  def test_server_accepts_port_range_limits
+    [1, 65_535].each { |port| assert_equal({ port: port }, run_server("server", "-p", port.to_s)) }
+  end
+
   # Web::App.run! を差し替えて server コマンドを実行し、渡された引数を返す
   #
   # ブロックを渡すと、run! の中で実行する（起動の失敗を再現するため）。

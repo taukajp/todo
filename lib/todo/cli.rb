@@ -13,6 +13,9 @@ module Todo
     # 指定しないと Thor がオプション名（"name" など）を値にするため、空文字にして入力エラーにする。
     MISSING_VALUE = ""
 
+    # 指定できるポート番号の範囲
+    PORT_RANGE = (1..65_535)
+
     # ヘルプを表示するオプション
     HELP_FLAGS = %w[-h --help].freeze
 
@@ -113,10 +116,16 @@ module Todo
     # @return [void]
     def server
       port = options[:port]
+      unless port.is_a?(Integer) && PORT_RANGE.cover?(port)
+        abort_with(["ポート番号が不正です: #{port}（#{PORT_RANGE.min}〜#{PORT_RANGE.max} の整数）"])
+      end
+
       Todo.logger.info("Webアプリケーションを起動します: http://localhost:#{port}/tasks")
       Web::App.run!(port: port)
     rescue Errno::EADDRINUSE
       abort_with(["ポート #{port} は使用中です。-p で別のポート番号を指定してください"])
+    rescue Errno::EACCES
+      abort_with(["ポート #{port} を使う権限がありません。-p で別のポート番号を指定してください"])
     end
 
     private
