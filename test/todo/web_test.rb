@@ -30,6 +30,19 @@ class WebTest < TodoTestCase
     assert_includes last_response.body, "B"
   end
 
+  def test_index_shows_newest_first
+    ids = %w[DONE NOT_YET DONE].map { |status| create_task(status: status).id }
+    get "/tasks"
+    assert_equal ids.reverse, listed_ids
+    get "/tasks", status: "DONE"
+    assert_equal [ids[2], ids[0]], listed_ids
+  end
+
+  # 一覧に表示されたタスクの ID（表示順）
+  def listed_ids
+    last_response.body.scan(%r{href="/tasks/(\d+)/edit}).flatten.map(&:to_i)
+  end
+
   def test_index_filters_by_status
     create_task(name: "未着手のタスク")
     create_task(name: "完了したタスク", status: "DONE")
@@ -238,6 +251,15 @@ class WebTest < TodoTestCase
       assert_match(/<input id="name"[^>]* maxlength="140"[^>]* aria-describedby="name-hint"/, body)
       assert_match(/<p id="name-hint"[^>]*>140文字以内で入力してください</, body)
     end
+  end
+
+  def test_name_is_focused_only_on_create_form
+    task = create_task
+    get "/tasks/new"
+    assert_match(/<input id="name"[^>]* autofocus /, last_response.body)
+    assert_equal 1, last_response.body.scan("autofocus").size
+    get "/tasks/#{task.id}/edit"
+    refute_includes last_response.body, "autofocus"
   end
 
   def test_form_keeps_filter
