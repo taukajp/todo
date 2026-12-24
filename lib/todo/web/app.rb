@@ -16,6 +16,13 @@ module Todo
         "PENDING" => "PENDING Tasks"
       }.freeze
 
+      # ステータスのバッジの色（Tailwind CSS のクラス）
+      STATUS_COLORS = {
+        "NOT_YET" => "bg-sky-100 text-sky-800",
+        "DONE" => "bg-green-100 text-green-800",
+        "PENDING" => "bg-amber-100 text-amber-800"
+      }.freeze
+
       # 起動時の初期ポート番号（Sinatra の初期値）
       DEFAULT_PORT = 4567
 
