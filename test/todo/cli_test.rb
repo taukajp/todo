@@ -222,12 +222,18 @@ class CLITest < TodoTestCase
   end
 
   def test_server_with_invalid_port_fails
-    %w[0 -1 65536 1.5].each do |port|
+    %w[0 -1 65536 1.5 abc 80a].each do |port|
       error = assert_raises(SystemExit) { run_server("server", "-p", port) { flunk "起動してしまいました" } }
       assert_equal 1, error.status
       assert_match "エラー: ポート番号が不正です: #{port}（1〜65535 の整数）", output
     end
     refute_match "起動します", output
+  end
+
+  def test_server_with_missing_port_value_fails
+    error = assert_raises(SystemExit) { run_server("server", "-p") { flunk "起動してしまいました" } }
+    assert_equal 1, error.status
+    assert_match "エラー: ポート番号が不正です: （1〜65535 の整数）", output
   end
 
   def test_server_accepts_port_range_limits
@@ -272,13 +278,43 @@ class CLITest < TodoTestCase
         todo server [-p PORT]
 
       オプション:
-        -p, [--port=N]  ポート番号（初期値: 4567）
+        -p, [--port=PORT]  ポート番号（初期値: 4567）
     HELP
   end
 
-  def test_help_for_unknown_command_fails
-    _, err = capture_io { assert_equal 1, run_cli_failure("help", "lst") }
-    assert_match "lst", err
+  # 失敗するコマンドを実行し、標準エラー出力の内容を返す
+  def error_output(*args)
+    _, err = capture_io { assert_equal 1, run_cli_failure(*args) }
+    err
+  end
+
+  def test_unknown_command_fails
+    expected = <<~ERROR
+      エラー: コマンド「lst」は見つかりません
+      もしかして: list
+      コマンドの一覧は「todo -h」で表示します
+    ERROR
+    [%w[lst], %w[help lst], %w[lst -h]].each { |args| assert_equal expected, error_output(*args) }
+  end
+
+  def test_unknown_command_without_suggestion_fails
+    assert_equal <<~ERROR, error_output("--version")
+      エラー: コマンド「--version」は見つかりません
+      コマンドの一覧は「todo -h」で表示します
+    ERROR
+  end
+
+  def test_wrong_arguments_fail
+    task = create_task
+    {
+      %w[delete] => ["引数が足りません", "delete ID"],
+      ["delete", task.id.to_s, "2", "3"] => ["余分な引数があります: 2 3", "delete ID"],
+      %w[create 買い物 -c 牛乳] => ["余分な引数があります: 買い物", "create -n NAME -c CONTENT"],
+      %w[list --foo] => ["不明なオプションです: --foo", "list [-s STATUS]"]
+    }.each do |args, (reason, usage)|
+      assert_equal "エラー: #{reason}\n使い方: todo #{usage}\n", error_output(*args)
+    end
+    assert_equal [task], Todo::Task.all.to_a
   end
 
   def test_command_help
