@@ -180,6 +180,84 @@ class WebTest < TodoTestCase
     assert_nil Todo::Task.find_by(id: task.id)
   end
 
+  def location
+    URI(last_response.location).request_uri
+  end
+
+  def test_index_links_keep_filter
+    task = create_task(status: "DONE")
+    get "/tasks", status: "DONE"
+    assert_includes last_response.body, 'href="/tasks/new?filter=DONE"'
+    assert_includes last_response.body, "href=\"/tasks/#{task.id}/edit?filter=DONE\""
+    assert_includes last_response.body, '<input type="hidden" name="filter" value="DONE">'
+    get "/tasks"
+    refute_includes last_response.body, "filter"
+  end
+
+  def test_form_keeps_filter
+    task = create_task
+    ["/tasks/new", "/tasks/#{task.id}/edit"].each do |path|
+      get path, filter: "PENDING"
+      assert_includes last_response.body, '<input type="hidden" name="filter" value="PENDING">'
+      assert_match %r{<a href="/tasks\?status=PENDING"[^>]*>一覧に戻る}, last_response.body
+    end
+  end
+
+  def test_form_keeps_filter_after_errors
+    task = create_task
+    post "/tasks", name: "", content: "", filter: "DONE"
+    assert_includes last_response.body, 'name="filter" value="DONE"'
+    put "/tasks/#{task.id}", name: "", filter: "DONE"
+    assert_includes last_response.body, 'name="filter" value="DONE"'
+  end
+
+  def test_redirects_keep_filter
+    post "/tasks", name: "掃除", content: "部屋", filter: "NOT_YET"
+    assert_equal "/tasks?status=NOT_YET", location
+    task = Todo::Task.last
+    put "/tasks/#{task.id}", status: "DONE", filter: "PENDING"
+    assert_equal "/tasks?status=PENDING", location
+    assert_equal "DONE", task.reload.status
+    delete "/tasks/#{task.id}", filter: "DONE"
+    assert_equal "/tasks?status=DONE", location
+  end
+
+  def test_invalid_filter_is_ignored
+    post "/tasks", name: "掃除", content: "部屋", filter: "//example.com"
+    assert_equal "/tasks", location
+  end
+
+  def test_success_messages_are_shown_once
+    post "/tasks", name: "掃除", content: "部屋"
+    assert_notice "タスク「掃除」を作成しました"
+    task = Todo::Task.last
+    put "/tasks/#{task.id}", name: "洗濯"
+    assert_notice "タスク「洗濯」を更新しました"
+    delete "/tasks/#{task.id}"
+    assert_notice "タスク「洗濯」を削除しました"
+  end
+
+  # リダイレクト先にメッセージが出て、再読み込みすると消えることを確かめる
+  def assert_notice(message)
+    follow_redirect!
+    assert_match(/<p role="status"[^>]*>#{message}</, last_response.body)
+    get "/tasks"
+    refute_includes last_response.body, 'role="status"'
+  end
+
+  def test_success_message_escapes_html
+    post "/tasks", name: "<script>alert(1)</script>", content: "内容"
+    follow_redirect!
+    assert_includes last_response.body, 'role="status"'
+    refute_includes last_response.body, "<script>alert(1)"
+  end
+
+  def test_no_success_message_after_errors
+    post "/tasks", name: "", content: ""
+    get "/tasks"
+    refute_includes last_response.body, 'role="status"'
+  end
+
   def test_malformed_id_returns_404
     task = create_task
     path = "/tasks/#{task.id}abc"
