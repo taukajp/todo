@@ -62,6 +62,7 @@ RubyによるTodo管理アプリケーション
 - テンプレートエンジン：erb
 - cssフレームワーク：Tailwind CSS（CDNで読み込み、ビルド環境は作らない）
 - Webサーバー：Puma（rackup で起動）
+- PCとスマホに対応したレスポンシブデザイン
 - テスト：minitest + `rack-test`
 
 ### ルーティング
