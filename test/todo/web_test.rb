@@ -157,7 +157,7 @@ class WebTest < TodoTestCase
     put "/tasks/#{task.id}", name: "あ" * 141, content: "内容", status: "UNKNOWN"
     assert_equal 422, last_response.status
     assert_includes last_response.body, "タスク名は140文字以内で入力してください"
-    assert_includes last_response.body, "ステータスは一覧にありません"
+    assert_includes last_response.body, "ステータスは NOT_YET|DONE|PENDING のいずれかを指定してください"
     assert_equal "買い物", task.reload.name
   end
 

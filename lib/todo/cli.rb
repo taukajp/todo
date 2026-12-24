@@ -13,6 +13,24 @@ module Todo
     # 指定しないと Thor がオプション名（"name" など）を値にするため、空文字にして入力エラーにする。
     MISSING_VALUE = ""
 
+    # ヘルプを表示するオプション
+    HELP_FLAGS = %w[-h --help].freeze
+
+    # コマンドを実行する
+    #
+    # コマンドの後に -h / --help があれば、実行せずにそのコマンドのヘルプを表示する。
+    # "--" より後ろはオプションとして扱わない。
+    #
+    # @param given_args [Array<String>] コマンドライン引数
+    # @param config [Hash] Thor の設定
+    # @return [void]
+    def self.start(given_args = ARGV, config = {})
+      command, *rest = given_args
+      flags = rest.take_while { |arg| arg != "--" }
+      show_help = command && !command.start_with?("-") && flags.intersect?(HELP_FLAGS)
+      super(show_help ? ["help", command] : given_args, config)
+    end
+
     # コマンドが失敗したら終了コード 1 で終わる
     #
     # @return [Boolean]
