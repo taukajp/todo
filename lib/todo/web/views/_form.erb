@@ -14,7 +14,7 @@
   <% if show_status %>
     <div>
       <label for="status" class="block text-sm font-semibold">ステータス</label>
-      <select id="status" name="status" class="mt-1 rounded border border-gray-300 bg-white p-2">
+      <select id="status" name="status" class="mt-1 min-h-11 rounded border border-gray-300 bg-white p-2">
         <% Todo::Task.statuses.each_key do |status| %>
           <option value="<%= status %>" <%= "selected" if task.status == status %>><%= status %></option>
         <% end %>
@@ -22,7 +22,7 @@
     </div>
   <% end %>
   <div class="flex items-center gap-4">
-    <button type="submit" class="rounded bg-sky-600 px-4 py-2 text-white hover:bg-sky-700"><%= submit_label %></button>
-    <a href="/tasks" class="text-sm text-gray-600 underline">一覧に戻る</a>
+    <button type="submit" class="min-h-11 rounded bg-sky-600 px-4 py-2 text-white hover:bg-sky-700"><%= submit_label %></button>
+    <a href="/tasks" class="inline-flex min-h-11 items-center text-sm text-gray-600 underline">一覧に戻る</a>
   </div>
 </form>

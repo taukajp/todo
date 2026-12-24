@@ -8,14 +8,14 @@
 </head>
 <body class="bg-gray-50 text-gray-800">
   <nav class="bg-slate-800 text-white">
-    <div class="mx-auto flex max-w-5xl items-center gap-6 px-4 py-3">
-      <a href="/tasks" class="text-lg font-bold">Todo Application</a>
+    <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 px-4 py-2 md:py-3">
+      <a href="/tasks" class="inline-flex min-h-11 w-full items-center text-lg font-bold md:min-h-0 md:w-auto">Todo Application</a>
       <% nav_items.each do |title, href, status| %>
-        <a href="<%= href %>" class="text-sm hover:text-sky-300 <%= 'text-sky-300 font-semibold' if request.path_info == '/tasks' && status == @status %>"><%= title %></a>
+        <a href="<%= href %>" class="inline-flex min-h-11 items-center text-sm whitespace-nowrap hover:text-sky-300 md:min-h-0 <%= 'text-sky-300 font-semibold' if request.path_info == '/tasks' && status == @status %>"><%= title %></a>
       <% end %>
     </div>
   </nav>
-  <main class="mx-auto max-w-5xl px-4 py-8">
+  <main class="mx-auto max-w-5xl px-4 py-6 md:py-8">
     <%== yield %>
   </main>
 </body>

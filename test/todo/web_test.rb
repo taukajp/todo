@@ -63,6 +63,16 @@ class WebTest < TodoTestCase
     assert_includes body, "onsubmit=\"return confirm(this.dataset.confirm)\""
   end
 
+  def test_index_is_responsive
+    create_task
+    get "/tasks"
+    body = last_response.body
+    assert_includes body, 'name="viewport" content="width=device-width, initial-scale=1"'
+    assert_match(/<nav.*?flex-wrap.*?<\/nav>/m, body)
+    assert_match(/<table class="block [^"]*lg:table /, body)
+    assert_match(/<thead class="hidden lg:table-header-group">/, body)
+  end
+
   def test_index_escapes_html
     create_task(name: "<script>alert(1)</script>")
     get "/tasks"
