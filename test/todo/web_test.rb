@@ -194,6 +194,27 @@ class WebTest < TodoTestCase
     refute_includes last_response.body, "filter"
   end
 
+  def test_index_shows_done_button_only_for_unfinished_tasks
+    %w[NOT_YET PENDING].each do |status|
+      create_task(status: status)
+      get "/tasks", status: status
+      assert_match %r{<button type="submit"[^>]*>完了</button>}, last_response.body
+      assert_includes last_response.body, '<input type="hidden" name="status" value="DONE">'
+      assert_equal 2, last_response.body.scan("name=\"filter\" value=\"#{status}\"").size
+    end
+    create_task(status: "DONE")
+    get "/tasks", status: "DONE"
+    refute_includes last_response.body, "完了</button>"
+  end
+
+  def test_done_button_request_changes_only_status
+    task = create_task
+    post "/tasks/#{task.id}", _method: "PUT", status: "DONE", filter: "NOT_YET"
+    assert_equal "/tasks?status=NOT_YET", location
+    task.reload
+    assert_equal ["買い物", "牛乳を買う", "DONE"], [task.name, task.content, task.status]
+  end
+
   def test_form_keeps_filter
     task = create_task
     ["/tasks/new", "/tasks/#{task.id}/edit"].each do |path|
