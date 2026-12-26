@@ -30,6 +30,19 @@ class WebTest < TodoTestCase
     assert_includes last_response.body, "B"
   end
 
+  def test_index_shows_newest_first
+    ids = %w[DONE NOT_YET DONE].map { |status| create_task(status: status).id }
+    get "/tasks"
+    assert_equal ids.reverse, listed_ids
+    get "/tasks", status: "DONE"
+    assert_equal [ids[2], ids[0]], listed_ids
+  end
+
+  # 一覧に表示されたタスクの ID（表示順）
+  def listed_ids
+    last_response.body.scan(%r{href="/tasks/(\d+)/edit}).flatten.map(&:to_i)
+  end
+
   def test_index_filters_by_status
     create_task(name: "未着手のタスク")
     create_task(name: "完了したタスク", status: "DONE")
@@ -63,6 +76,16 @@ class WebTest < TodoTestCase
     assert_includes body, "onsubmit=\"return confirm(this.dataset.confirm)\""
   end
 
+  def test_index_is_responsive
+    create_task
+    get "/tasks"
+    body = last_response.body
+    assert_includes body, 'name="viewport" content="width=device-width, initial-scale=1"'
+    assert_match(/<nav.*?flex-wrap.*?<\/nav>/m, body)
+    assert_match(/<table class="block [^"]*lg:table /, body)
+    assert_match(/<thead class="hidden lg:table-header-group">/, body)
+  end
+
   def test_index_escapes_html
     create_task(name: "<script>alert(1)</script>")
     get "/tasks"
@@ -94,6 +117,15 @@ class WebTest < TodoTestCase
     assert_equal 0, Todo::Task.count
   end
 
+  def test_navigation_highlights_only_on_index
+    selected = /text-sky-300 font-semibold">All Tasks</
+    get "/tasks"
+    assert_match selected, last_response.body
+    post "/tasks", name: "", content: ""
+    assert_equal 422, last_response.status
+    refute_match selected, last_response.body
+  end
+
   def test_edit
     task = create_task
     get "/tasks/#{task.id}/edit"
@@ -102,6 +134,13 @@ class WebTest < TodoTestCase
     assert_includes last_response.body, 'value="買い物"'
     assert_includes last_response.body, 'name="_method" value="PUT"'
     assert_includes last_response.body, '<option value="NOT_YET" selected>'
+  end
+
+  # HTML では <textarea> 直後の改行が1つ無視されるため、内容の改行とは別に1つ必要
+  def test_edit_keeps_leading_newline_in_content
+    task = create_task(content: "\n牛乳を買う")
+    get "/tasks/#{task.id}/edit"
+    assert_match %r{<textarea[^>]*>\n\n牛乳を買う</textarea>}, last_response.body
   end
 
   def test_edit_missing_task_returns_404
@@ -131,7 +170,7 @@ class WebTest < TodoTestCase
     put "/tasks/#{task.id}", name: "あ" * 141, content: "内容", status: "UNKNOWN"
     assert_equal 422, last_response.status
     assert_includes last_response.body, "タスク名は140文字以内で入力してください"
-    assert_includes last_response.body, "ステータスは一覧にありません"
+    assert_includes last_response.body, "ステータスは NOT_YET|DONE|PENDING のいずれかを指定してください"
     assert_equal "買い物", task.reload.name
   end
 
@@ -152,6 +191,151 @@ class WebTest < TodoTestCase
     post "/tasks/#{task.id}", _method: "DELETE"
     assert last_response.redirect?
     assert_nil Todo::Task.find_by(id: task.id)
+  end
+
+  def location
+    URI(last_response.location).request_uri
+  end
+
+  def test_index_links_keep_filter
+    task = create_task(status: "DONE")
+    get "/tasks", status: "DONE"
+    assert_includes last_response.body, 'href="/tasks/new?filter=DONE"'
+    assert_includes last_response.body, "href=\"/tasks/#{task.id}/edit?filter=DONE\""
+    assert_includes last_response.body, '<input type="hidden" name="filter" value="DONE">'
+    get "/tasks"
+    refute_includes last_response.body, "filter"
+  end
+
+  def test_index_shows_status_badges_in_different_colors
+    colors = Todo::Web::App::STATUS_COLORS
+    assert_equal Todo::Task.statuses.keys, colors.keys
+    assert_equal colors.size, colors.values.uniq.size
+    colors.each_key { |status| create_task(status: status) }
+    get "/tasks"
+    colors.each do |status, color|
+      assert_match %r{<span class="[^"]*#{color}">#{status}</span>}, last_response.body
+    end
+  end
+
+  def test_index_shows_done_button_only_for_unfinished_tasks
+    %w[NOT_YET PENDING].each do |status|
+      create_task(status: status)
+      get "/tasks", status: status
+      assert_match %r{<button type="submit"[^>]*>完了</button>}, last_response.body
+      assert_includes last_response.body, '<input type="hidden" name="status" value="DONE">'
+      assert_equal 2, last_response.body.scan("name=\"filter\" value=\"#{status}\"").size
+    end
+    create_task(status: "DONE")
+    get "/tasks", status: "DONE"
+    refute_includes last_response.body, "完了</button>"
+  end
+
+  def test_done_button_request_changes_only_status
+    task = create_task
+    post "/tasks/#{task.id}", _method: "PUT", status: "DONE", filter: "NOT_YET"
+    assert_equal "/tasks?status=NOT_YET", location
+    task.reload
+    assert_equal ["買い物", "牛乳を買う", "DONE"], [task.name, task.content, task.status]
+  end
+
+  def test_form_shows_required_labels_and_length_hint
+    task = create_task
+    ["/tasks/new", "/tasks/#{task.id}/edit"].each do |path|
+      get path
+      body = last_response.body
+      { "name" => "タスク名", "content" => "内容" }.each do |id, label|
+        assert_match %r{<label for="#{id}"[^>]*>#{label} <span[^>]*>必須</span></label>}, body
+        assert_match(/<(input|textarea) id="#{id}"[^>]* aria-required="true"/, body)
+      end
+      assert_match(/<input id="name"[^>]* maxlength="140"[^>]* aria-describedby="name-hint"/, body)
+      assert_match(/<p id="name-hint"[^>]*>140文字以内で入力してください</, body)
+    end
+  end
+
+  def test_name_is_focused_only_on_create_form
+    task = create_task
+    get "/tasks/new"
+    assert_match(/<input id="name"[^>]* autofocus /, last_response.body)
+    assert_equal 1, last_response.body.scan("autofocus").size
+    get "/tasks/#{task.id}/edit"
+    refute_includes last_response.body, "autofocus"
+  end
+
+  def test_form_keeps_filter
+    task = create_task
+    ["/tasks/new", "/tasks/#{task.id}/edit"].each do |path|
+      get path, filter: "PENDING"
+      assert_includes last_response.body, '<input type="hidden" name="filter" value="PENDING">'
+      assert_match %r{<a href="/tasks\?status=PENDING"[^>]*>一覧に戻る}, last_response.body
+    end
+  end
+
+  def test_form_keeps_filter_after_errors
+    task = create_task
+    post "/tasks", name: "", content: "", filter: "DONE"
+    assert_includes last_response.body, 'name="filter" value="DONE"'
+    put "/tasks/#{task.id}", name: "", filter: "DONE"
+    assert_includes last_response.body, 'name="filter" value="DONE"'
+  end
+
+  def test_redirects_keep_filter
+    post "/tasks", name: "掃除", content: "部屋", filter: "NOT_YET"
+    assert_equal "/tasks?status=NOT_YET", location
+    task = Todo::Task.last
+    put "/tasks/#{task.id}", status: "DONE", filter: "PENDING"
+    assert_equal "/tasks?status=PENDING", location
+    assert_equal "DONE", task.reload.status
+    delete "/tasks/#{task.id}", filter: "DONE"
+    assert_equal "/tasks?status=DONE", location
+  end
+
+  def test_invalid_filter_is_ignored
+    post "/tasks", name: "掃除", content: "部屋", filter: "//example.com"
+    assert_equal "/tasks", location
+  end
+
+  def test_success_messages_are_shown_once
+    post "/tasks", name: "掃除", content: "部屋"
+    assert_notice "タスク「掃除」を作成しました"
+    task = Todo::Task.last
+    put "/tasks/#{task.id}", name: "洗濯"
+    assert_notice "タスク「洗濯」を更新しました"
+    delete "/tasks/#{task.id}"
+    assert_notice "タスク「洗濯」を削除しました"
+  end
+
+  # リダイレクト先にメッセージが出て、再読み込みすると消えることを確かめる
+  def assert_notice(message)
+    follow_redirect!
+    assert_match(/<p role="status"[^>]*>#{message}</, last_response.body)
+    get "/tasks"
+    refute_includes last_response.body, 'role="status"'
+  end
+
+  def test_success_message_escapes_html
+    post "/tasks", name: "<script>alert(1)</script>", content: "内容"
+    follow_redirect!
+    assert_includes last_response.body, 'role="status"'
+    refute_includes last_response.body, "<script>alert(1)"
+  end
+
+  def test_no_success_message_after_errors
+    post "/tasks", name: "", content: ""
+    get "/tasks"
+    refute_includes last_response.body, 'role="status"'
+  end
+
+  def test_malformed_id_returns_404
+    task = create_task
+    path = "/tasks/#{task.id}abc"
+    get "#{path}/edit"
+    assert_equal 404, last_response.status
+    put path, status: "DONE"
+    assert_equal 404, last_response.status
+    delete path
+    assert_equal 404, last_response.status
+    assert_equal "NOT_YET", task.reload.status
   end
 
   def test_delete_missing_task_returns_404

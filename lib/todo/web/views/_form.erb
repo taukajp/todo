@@ -2,18 +2,23 @@
   <% if method != "POST" %>
     <input type="hidden" name="_method" value="<%= method %>">
   <% end %>
+  <% if return_filter %>
+    <input type="hidden" name="filter" value="<%= return_filter %>">
+  <% end %>
   <div>
-    <label for="name" class="block text-sm font-semibold">タスク名</label>
-    <input id="name" name="name" type="text" value="<%= task.name %>" maxlength="140" class="mt-1 w-full rounded border border-gray-300 bg-white p-2">
+    <label for="name" class="block text-sm font-semibold">タスク名 <span class="ml-1 rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-700">必須</span></label>
+    <input id="name" name="name" type="text" value="<%= task.name %>" maxlength="<%= Todo::Task::NAME_MAX_LENGTH %>" aria-required="true" aria-describedby="name-hint" <%= "autofocus" if autofocus %> class="mt-1 w-full rounded border border-gray-300 bg-white p-2">
+    <p id="name-hint" class="mt-1 text-xs text-gray-600"><%= Todo::Task::NAME_MAX_LENGTH %>文字以内で入力してください</p>
   </div>
   <div>
-    <label for="content" class="block text-sm font-semibold">内容</label>
-    <textarea id="content" name="content" rows="4" class="mt-1 w-full rounded border border-gray-300 bg-white p-2"><%= task.content %></textarea>
+    <label for="content" class="block text-sm font-semibold">内容 <span class="ml-1 rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-700">必須</span></label>
+    <textarea id="content" name="content" rows="4" aria-required="true" class="mt-1 w-full rounded border border-gray-300 bg-white p-2">
+<%= task.content %></textarea>
   </div>
   <% if show_status %>
     <div>
       <label for="status" class="block text-sm font-semibold">ステータス</label>
-      <select id="status" name="status" class="mt-1 rounded border border-gray-300 bg-white p-2">
+      <select id="status" name="status" class="mt-1 min-h-11 rounded border border-gray-300 bg-white p-2">
         <% Todo::Task.statuses.each_key do |status| %>
           <option value="<%= status %>" <%= "selected" if task.status == status %>><%= status %></option>
         <% end %>
@@ -21,7 +26,7 @@
     </div>
   <% end %>
   <div class="flex items-center gap-4">
-    <button type="submit" class="rounded bg-sky-600 px-4 py-2 text-white hover:bg-sky-700"><%= submit_label %></button>
-    <a href="/tasks" class="text-sm text-gray-600 underline">一覧に戻る</a>
+    <button type="submit" class="min-h-11 rounded bg-sky-600 px-4 py-2 text-white hover:bg-sky-700"><%= submit_label %></button>
+    <a href="<%= list_path(return_filter) %>" class="inline-flex min-h-11 items-center text-sm text-gray-600 underline">一覧に戻る</a>
   </div>
 </form>

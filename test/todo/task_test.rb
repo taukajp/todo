@@ -61,13 +61,22 @@ class TaskTest < TodoTestCase
     messages = task.errors.full_messages
     assert_includes messages, "タスク名を入力してください"
     assert_includes messages, "内容を入力してください"
-    assert_includes messages, "ステータスは一覧にありません"
+    assert_includes messages, "ステータスは #{Todo::Task.statuses.keys.join("|")} のいずれかを指定してください"
   end
 
   def test_too_long_message_is_japanese
     task = build(name: "あ" * 141)
     task.valid?
     assert_includes task.errors.full_messages, "タスク名は140文字以内で入力してください"
+  end
+
+  def test_find_by_input_id
+    task = build
+    task.save!
+    assert_equal task, Todo::Task.find_by_input_id(task.id.to_s)
+    ["#{task.id}abc", "#{task.id}.5", " #{task.id}", "#{task.id}\n", "-#{task.id}", "abc", "", nil].each do |id|
+      assert_nil Todo::Task.find_by_input_id(id), "#{id.inspect} でタスクが見つかりました"
+    end
   end
 
   def test_timestamps_are_set

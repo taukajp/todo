@@ -21,10 +21,23 @@ module Todo
     # ステータスと DB に保存する数値の対応
     STATUSES = { NOT_YET: 0, DONE: 1, PENDING: 2 }.freeze
 
+    # タスク名の最大文字数
+    NAME_MAX_LENGTH = 140
+
     enum :status, STATUSES, validate: true, scopes: false, instance_methods: false
 
-    validates :name, presence: true, length: { maximum: 140 }
+    validates :name, presence: true, length: { maximum: NAME_MAX_LENGTH }
     validates :content, presence: true
     validates :status, presence: true
+
+    # 入力された文字列の ID でタスクを探す
+    #
+    # find_by は "1abc" を 1 とみなすため、半角数字だけの ID に限って検索する。
+    #
+    # @param id [String] タスクの ID
+    # @return [Task, nil] ID が不正、またはタスクが無ければ nil
+    def self.find_by_input_id(id)
+      find_by(id: id) if id.to_s.match?(/\A[0-9]+\z/)
+    end
   end
 end
