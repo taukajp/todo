@@ -118,9 +118,10 @@ class WebTest < TodoTestCase
   end
 
   def test_navigation_highlights_only_on_index
-    selected = /text-sky-300 font-semibold">All Tasks</
+    selected = /<a href="\/tasks" aria-current=page [^>]*>All Tasks</
     get "/tasks"
     assert_match selected, last_response.body
+    assert_equal 1, last_response.body.scan("aria-current").size
     post "/tasks", name: "", content: ""
     assert_equal 422, last_response.status
     refute_match selected, last_response.body
@@ -318,6 +319,23 @@ class WebTest < TodoTestCase
     assert_equal 1, last_response.body.scan("autofocus").size
     get "/tasks/#{task.id}/edit"
     refute_includes last_response.body, "autofocus"
+  end
+
+  def test_first_invalid_field_is_focused
+    task = create_task
+    {
+      { name: "", content: "" } => "name",
+      { name: "掃除", content: "" } => "content",
+      { name: "掃除", content: "部屋", status: "UNKNOWN" } => "status"
+    }.each do |params, id|
+      put "/tasks/#{task.id}", params
+      assert_equal 422, last_response.status
+      assert_includes field_tag(id), " autofocus "
+      assert_equal 1, last_response.body.scan("autofocus").size
+    end
+    post "/tasks", name: "掃除", content: ""
+    assert_includes field_tag("content"), " autofocus "
+    assert_equal 1, last_response.body.scan("autofocus").size
   end
 
   def test_form_keeps_filter
