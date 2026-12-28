@@ -121,6 +121,14 @@ module Todo
         def format_time(time)
           time.strftime(CLI::TIME_FORMAT)
         end
+
+        # 日時を一覧用の短い文字列にする（今年なら月日と時刻、それ以外は年月日）
+        #
+        # @param time [Time]
+        # @return [String]
+        def format_short_time(time)
+          time.strftime(time.year == Time.now.year ? "%m/%d %H:%M" : "%Y/%m/%d")
+        end
       end
 
       get "/" do
