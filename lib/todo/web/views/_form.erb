@@ -1,26 +1,29 @@
-<form action="<%= action %>" method="post" class="mt-6 space-y-4">
+<form action="<%= action %>" method="post" class="mt-6 max-w-2xl space-y-4">
   <% if method != "POST" %>
     <input type="hidden" name="_method" value="<%= method %>">
   <% end %>
   <%== erb :_conditions, layout: false %>
   <div>
     <label for="name" class="block text-sm font-semibold">タスク名 <span class="ml-1 rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-700">必須</span></label>
-    <input id="name" name="name" type="text" value="<%= task.name %>" maxlength="<%= Todo::Task::NAME_MAX_LENGTH %>" aria-required="true" aria-describedby="name-hint" <%= "autofocus" if autofocus %> class="mt-1 w-full rounded border border-gray-300 bg-white p-2">
+    <input id="name" name="name" type="text" value="<%= task.name %>" maxlength="<%= Todo::Task::NAME_MAX_LENGTH %>" aria-required="true" aria-describedby="<%= described_by(task, :name, "name-hint") %>" aria-invalid="<%= task.errors.include?(:name) %>" <%= "autofocus" if autofocus %> class="mt-1 w-full rounded border <%= field_border(task, :name) %> bg-white p-2">
+    <%== erb :_field_error, layout: false, locals: { task: task, attribute: :name } %>
     <p id="name-hint" class="mt-1 text-xs text-gray-600"><%= Todo::Task::NAME_MAX_LENGTH %>文字以内で入力してください</p>
   </div>
   <div>
     <label for="content" class="block text-sm font-semibold">内容 <span class="ml-1 rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-700">必須</span></label>
-    <textarea id="content" name="content" rows="4" aria-required="true" class="mt-1 w-full rounded border border-gray-300 bg-white p-2">
+    <textarea id="content" name="content" rows="4" aria-required="true" aria-describedby="<%= described_by(task, :content) %>" aria-invalid="<%= task.errors.include?(:content) %>" class="mt-1 w-full rounded border <%= field_border(task, :content) %> bg-white p-2">
 <%= task.content %></textarea>
+    <%== erb :_field_error, layout: false, locals: { task: task, attribute: :content } %>
   </div>
   <% if show_status %>
     <div>
       <label for="status" class="block text-sm font-semibold">ステータス</label>
-      <select id="status" name="status" class="mt-1 min-h-11 rounded border border-gray-300 bg-white p-2">
+      <select id="status" name="status" aria-describedby="<%= described_by(task, :status) %>" aria-invalid="<%= task.errors.include?(:status) %>" class="mt-1 min-h-11 rounded border <%= field_border(task, :status) %> bg-white p-2">
         <% Todo::Task.statuses.each_key do |status| %>
           <option value="<%= status %>" <%= "selected" if task.status == status %>><%= status %></option>
         <% end %>
       </select>
+      <%== erb :_field_error, layout: false, locals: { task: task, attribute: :status } %>
     </div>
   <% end %>
   <div class="flex items-center gap-4">

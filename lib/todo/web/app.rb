@@ -114,6 +114,25 @@ module Todo
           query.empty? ? path : "#{path}?#{Rack::Utils.build_query(query)}"
         end
 
+        # フォームの入力欄の枠の色。入力エラーがある欄は赤にする
+        #
+        # @param task [Task]
+        # @param attribute [Symbol] 入力欄の項目名
+        # @return [String] Tailwind CSS のクラス
+        def field_border(task, attribute)
+          task.errors.include?(attribute) ? "border-red-500" : "border-gray-300"
+        end
+
+        # 入力欄を説明する要素の id（aria-describedby の値）
+        #
+        # @param task [Task]
+        # @param attribute [Symbol] 入力欄の項目名
+        # @param hint_id [String, nil] いつも表示する説明の id
+        # @return [String]
+        def described_by(task, attribute, hint_id = nil)
+          [hint_id, ("#{attribute}-error" if task.errors.include?(attribute))].compact.join(" ")
+        end
+
         # 日時を画面表示用の文字列にする
         #
         # @param time [Time]
