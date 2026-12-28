@@ -207,6 +207,35 @@ class WebTest < TodoTestCase
     refute_includes last_response.body, "filter"
   end
 
+  def test_index_shows_short_updated_time_only
+    now = Time.now
+    task = create_task
+    task.update_columns(updated_at: Time.new(now.year, 3, 4, 5, 6, 7), created_at: Time.new(2001, 2, 3))
+    get "/tasks"
+    assert_match(/<time [^>]*title="#{now.year}-03-04 05:06:07">03\/04 05:06</, last_response.body)
+    refute_includes last_response.body, "作成日時"
+    task.update_columns(updated_at: Time.new(now.year - 1, 3, 4, 5, 6, 7))
+    get "/tasks"
+    assert_includes last_response.body, ">#{now.year - 1}/03/04<"
+  end
+
+  def test_edit_shows_created_and_updated_time
+    task = create_task
+    task.update_columns(created_at: Time.new(2001, 2, 3, 4, 5, 6), updated_at: Time.new(2002, 3, 4, 5, 6, 7))
+    get "/tasks/#{task.id}/edit"
+    assert_includes last_response.body, "作成日時: 2001-02-03 04:05:06"
+    assert_includes last_response.body, "更新日時: 2002-03-04 05:06:07"
+  end
+
+  def test_index_dims_done_tasks
+    { "DONE" => true, "NOT_YET" => false, "PENDING" => false }.each do |status, dimmed|
+      create_task(name: "名前#{status}", status: status)
+      get "/tasks", status: status
+      name_class = last_response.body[/<td class="([^"]*)">名前#{status}</, 1]
+      assert_equal dimmed, name_class.include?("text-gray-500"), status
+    end
+  end
+
   def test_index_shows_status_badges_in_different_colors
     colors = Todo::Web::App::STATUS_COLORS
     assert_equal Todo::Task.statuses.keys, colors.keys
