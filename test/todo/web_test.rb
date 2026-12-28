@@ -486,6 +486,29 @@ class WebTest < TodoTestCase
     refute_includes last_response.body, 'role="status"'
   end
 
+  def test_success_message_is_shown_on_any_next_page
+    { "/tasks/new" => 200, "/tasks/0/edit" => 404 }.each do |path, status|
+      post "/tasks", name: "掃除", content: "部屋"
+      get path
+      assert_equal status, last_response.status
+      assert_match(/<p role="status"[^>]*>タスク「掃除」を作成しました</, last_response.body)
+      get "/tasks"
+      refute_includes last_response.body, 'role="status"'
+    end
+  end
+
+  def test_success_message_survives_redirect
+    post "/tasks", name: "掃除", content: "部屋"
+    get "/"
+    assert_notice "タスク「掃除」を作成しました"
+  end
+
+  def test_alert_message
+    get "/tasks", {}, "rack.session" => { "flash" => { "alert" => "<b>注意</b>" } }
+    assert_match(/<p role="alert" class="[^"]*bg-red-50[^"]*">&lt;b&gt;注意/, last_response.body)
+    refute_includes last_response.body, 'role="status"'
+  end
+
   def test_success_message_escapes_html
     post "/tasks", name: "<script>alert(1)</script>", content: "内容"
     follow_redirect!

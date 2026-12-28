@@ -2,6 +2,7 @@
 
 require "erubi"
 require "sinatra/base"
+require_relative "flash"
 
 module Todo
   # Web アプリケーション
@@ -21,6 +22,12 @@ module Todo
         "NOT_YET" => "bg-sky-100 text-sky-800",
         "DONE" => "bg-green-100 text-green-800",
         "PENDING" => "bg-amber-100 text-amber-800"
+      }.freeze
+
+      # Flash メッセージの色（Tailwind CSS のクラス）と、読み上げソフトに伝える役割
+      FLASH_STYLES = {
+        "notice" => { color: "border-green-300 bg-green-50 text-green-800", role: "status" },
+        "alert" => { color: "border-red-300 bg-red-50 text-red-700", role: "alert" }
       }.freeze
 
       # 一覧画面の並び順の初期値
@@ -44,7 +51,7 @@ module Todo
       set :erb, escape_html: true
       set :method_override, true
       set :server, "puma"
-      # 成功メッセージを次の画面へ渡すために使う（Cookie は同じホストの他のアプリと名前を分ける）
+      # Flash メッセージを次の画面へ渡すために使う（Cookie は同じホストの他のアプリと名前を分ける）
       set :sessions, key: "todo.session", same_site: :lax
 
       before do
@@ -56,6 +63,13 @@ module Todo
       end
 
       helpers do
+        # 次に表示する画面で1回だけ出すメッセージ
+        #
+        # @return [Flash]
+        def flash
+          @flash ||= Flash.new(session)
+        end
+
         # ナビゲーションの項目（見出し, リンク先, ステータス）
         #
         # @return [Array<Array(String, String, String, nil)>]
@@ -119,7 +133,6 @@ module Todo
         @status, @query = @conditions.values_at(:status, :q)
         @sort = @conditions[:sort] || DEFAULT_SORT
         @title = LIST_TITLES.fetch(@status)
-        @notice = session.delete(:notice)
         @tasks = Task.order(SORTS.fetch(@sort).last)
         @tasks = @tasks.where(status: @status) if @status
         @tasks = @tasks.search(@query) if @query
@@ -207,11 +220,11 @@ module Todo
 
       # 成功メッセージを保存し、元の表示条件の一覧へリダイレクトする
       #
-      # @param notice [String] 一覧画面に1回だけ表示するメッセージ
+      # @param notice [String] 次の画面に1回だけ表示するメッセージ
       # @param overrides [Hash{Symbol => String, Integer, nil}] 元の一覧から変える表示条件
       # @return [void]
       def redirect_to_list(notice, **overrides)
-        session[:notice] = notice
+        flash[:notice] = notice
         redirect list_path(@conditions.merge(overrides))
       end
 
