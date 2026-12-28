@@ -9,13 +9,18 @@ module Todo
   module Web
     # Todo タスクを画面で操作する Sinatra アプリケーション
     class App < Sinatra::Base
-      # 一覧画面の見出し（ステータスごと）
-      LIST_TITLES = {
-        nil => "All Tasks",
-        "NOT_YET" => "NOT YET Tasks",
-        "DONE" => "DONE Tasks",
-        "PENDING" => "PENDING Tasks"
+      # 画面に表示するステータスの名前
+      STATUS_LABELS = {
+        "NOT_YET" => "未着手",
+        "DONE" => "完了",
+        "PENDING" => "保留"
       }.freeze
+
+      # 一覧画面の見出し（ステータスごと。nil は絞り込みなし）
+      LIST_TITLES = { nil => "すべてのタスク", **STATUS_LABELS }.freeze
+
+      # ナビゲーションの項目名（ステータスごと。nil は絞り込みなし）
+      NAV_LABELS = { nil => "すべて", **STATUS_LABELS }.freeze
 
       # ステータスのバッジの色（Tailwind CSS のクラス）
       STATUS_COLORS = {
@@ -74,7 +79,7 @@ module Todo
         #
         # @return [Array<Array(String, String, String, nil)>]
         def nav_items
-          LIST_TITLES.map do |status, title|
+          NAV_LABELS.map do |status, title|
             [title, list_path(@conditions.merge(status: status, page: nil)), status]
           end
         end
@@ -114,12 +119,39 @@ module Todo
           query.empty? ? path : "#{path}?#{Rack::Utils.build_query(query)}"
         end
 
+        # フォームの入力欄の枠の色。入力エラーがある欄は赤にする
+        #
+        # @param task [Task]
+        # @param attribute [Symbol] 入力欄の項目名
+        # @return [String] Tailwind CSS のクラス
+        def field_border(task, attribute)
+          task.errors.include?(attribute) ? "border-red-500 focus:outline-2 focus:outline-red-600" : "border-gray-300"
+        end
+
+        # 入力欄を説明する要素の id（aria-describedby の値）
+        #
+        # @param task [Task]
+        # @param attribute [Symbol] 入力欄の項目名
+        # @param hint_id [String, nil] いつも表示する説明の id
+        # @return [String]
+        def described_by(task, attribute, hint_id = nil)
+          [hint_id, ("#{attribute}-error" if task.errors.include?(attribute))].compact.join(" ")
+        end
+
         # 日時を画面表示用の文字列にする
         #
         # @param time [Time]
         # @return [String]
         def format_time(time)
           time.strftime(CLI::TIME_FORMAT)
+        end
+
+        # 日時を一覧用の短い文字列にする（今年なら月日と時刻、それ以外は年月日）
+        #
+        # @param time [Time]
+        # @return [String]
+        def format_short_time(time)
+          time.strftime(time.year == Time.now.year ? "%m/%d %H:%M" : "%Y/%m/%d")
         end
       end
 

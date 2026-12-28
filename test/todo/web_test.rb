@@ -25,7 +25,7 @@ class WebTest < TodoTestCase
     create_task(name: "B", status: "DONE")
     get "/tasks"
     assert last_response.ok?
-    assert_includes last_response.body, "<h1 class=\"text-2xl font-bold\">All Tasks</h1>"
+    assert_includes last_response.body, "<h1 class=\"text-2xl font-bold\">すべてのタスク</h1>"
     assert_includes last_response.body, "A"
     assert_includes last_response.body, "B"
   end
@@ -48,7 +48,7 @@ class WebTest < TodoTestCase
     create_task(name: "完了したタスク", status: "DONE")
     get "/tasks", status: "DONE"
     assert last_response.ok?
-    assert_includes last_response.body, "DONE Tasks"
+    assert_includes last_response.body, "<h1 class=\"text-2xl font-bold\">完了</h1>"
     assert_includes last_response.body, "完了したタスク"
     refute_includes last_response.body, "未着手のタスク"
   end
@@ -57,7 +57,7 @@ class WebTest < TodoTestCase
     create_task(name: "未着手のタスク")
     get "/tasks", status: "UNKNOWN"
     assert last_response.ok?
-    assert_includes last_response.body, "<h1 class=\"text-2xl font-bold\">All Tasks</h1>"
+    assert_includes last_response.body, "<h1 class=\"text-2xl font-bold\">すべてのタスク</h1>"
     assert_includes last_response.body, "未着手のタスク"
   end
 
@@ -66,7 +66,7 @@ class WebTest < TodoTestCase
     get "/tasks"
     body = last_response.body
     nav_html = body[%r{<nav.*?</nav>}m]
-    nav = ["Todo Application", "All Tasks", "NOT YET Tasks", "DONE Tasks", "PENDING Tasks"]
+    nav = ["Todo Application", "すべて", "未着手", "完了", "保留"]
     positions = nav.map { |label| nav_html.index(label) }
     assert positions.all?, "ナビゲーションの項目がありません"
     assert_equal positions.sort, positions, "ナビゲーションの並び順が違います"
@@ -118,9 +118,10 @@ class WebTest < TodoTestCase
   end
 
   def test_navigation_highlights_only_on_index
-    selected = /text-sky-300 font-semibold">All Tasks</
+    selected = /<a href="\/tasks" aria-current=page [^>]*>すべて</
     get "/tasks"
     assert_match selected, last_response.body
+    assert_equal 1, last_response.body.scan("aria-current").size
     post "/tasks", name: "", content: ""
     assert_equal 422, last_response.status
     refute_match selected, last_response.body
@@ -207,14 +208,44 @@ class WebTest < TodoTestCase
     refute_includes last_response.body, "filter"
   end
 
+  def test_index_shows_short_updated_time_only
+    now = Time.now
+    task = create_task
+    task.update_columns(updated_at: Time.new(now.year, 3, 4, 5, 6, 7), created_at: Time.new(2001, 2, 3))
+    get "/tasks"
+    assert_match(/<time [^>]*title="#{now.year}-03-04 05:06:07">03\/04 05:06</, last_response.body)
+    refute_includes last_response.body, "作成日時"
+    task.update_columns(updated_at: Time.new(now.year - 1, 3, 4, 5, 6, 7))
+    get "/tasks"
+    assert_includes last_response.body, ">#{now.year - 1}/03/04<"
+  end
+
+  def test_edit_shows_created_and_updated_time
+    task = create_task
+    task.update_columns(created_at: Time.new(2001, 2, 3, 4, 5, 6), updated_at: Time.new(2002, 3, 4, 5, 6, 7))
+    get "/tasks/#{task.id}/edit"
+    assert_includes last_response.body, "作成日時: 2001-02-03 04:05:06"
+    assert_includes last_response.body, "更新日時: 2002-03-04 05:06:07"
+  end
+
+  def test_index_dims_done_tasks
+    { "DONE" => true, "NOT_YET" => false, "PENDING" => false }.each do |status, dimmed|
+      create_task(name: "名前#{status}", status: status)
+      get "/tasks", status: status
+      name_class = last_response.body[/<td class="([^"]*)">名前#{status}</, 1]
+      assert_equal dimmed, name_class.include?("text-gray-500"), status
+    end
+  end
+
   def test_index_shows_status_badges_in_different_colors
     colors = Todo::Web::App::STATUS_COLORS
     assert_equal Todo::Task.statuses.keys, colors.keys
     assert_equal colors.size, colors.values.uniq.size
+    labels = { "NOT_YET" => "未着手", "DONE" => "完了", "PENDING" => "保留" }
     colors.each_key { |status| create_task(status: status) }
     get "/tasks"
     colors.each do |status, color|
-      assert_match %r{<span class="[^"]*#{color}">#{status}</span>}, last_response.body
+      assert_match %r{<span class="[^"]*#{color}">#{labels.fetch(status)}</span>}, last_response.body
     end
   end
 
@@ -253,6 +284,35 @@ class WebTest < TodoTestCase
     end
   end
 
+  # 入力欄の開始タグ
+  def field_tag(id)
+    last_response.body[/<(?:input|textarea|select) id="#{id}"[^>]*>/]
+  end
+
+  def test_form_marks_only_invalid_fields
+    post "/tasks", name: "掃除", content: ""
+    assert_includes field_tag("content"), "border-red-500"
+    assert_includes field_tag("content"), 'aria-invalid="true"'
+    assert_includes field_tag("content"), 'aria-describedby="content-error"'
+    assert_match(/<p id="content-error"[^>]*>内容を入力してください</, last_response.body)
+    refute_includes field_tag("name"), "border-red-500"
+    assert_includes field_tag("name"), 'aria-invalid="false"'
+    refute_includes last_response.body, 'id="name-error"'
+    # タイトルの下のまとめも残す
+    assert_includes last_response.body, "<li>内容を入力してください</li>"
+  end
+
+  def test_edit_form_marks_invalid_fields
+    task = create_task
+    put "/tasks/#{task.id}", name: "あ" * 141, status: "UNKNOWN"
+    assert_includes field_tag("name"), 'aria-describedby="name-hint name-error"'
+    assert_match(/<p id="name-error"[^>]*>タスク名は140文字以内で入力してください</, last_response.body)
+    assert_match(/<p id="status-error"[^>]*>ステータスは /, last_response.body)
+    get "/tasks/#{task.id}/edit"
+    refute_includes last_response.body, "-error"
+    refute_includes last_response.body, "border-red-500"
+  end
+
   def test_name_is_focused_only_on_create_form
     task = create_task
     get "/tasks/new"
@@ -260,6 +320,30 @@ class WebTest < TodoTestCase
     assert_equal 1, last_response.body.scan("autofocus").size
     get "/tasks/#{task.id}/edit"
     refute_includes last_response.body, "autofocus"
+  end
+
+  def test_edit_form_shows_japanese_status_labels
+    task = create_task(status: "PENDING")
+    get "/tasks/#{task.id}/edit"
+    options = last_response.body.scan(%r{<option value="(\w+)" (selected)?>([^<]+)</option>})
+    assert_equal [["NOT_YET", nil, "未着手"], ["DONE", nil, "完了"], %w[PENDING selected 保留]], options
+  end
+
+  def test_first_invalid_field_is_focused
+    task = create_task
+    {
+      { name: "", content: "" } => "name",
+      { name: "掃除", content: "" } => "content",
+      { name: "掃除", content: "部屋", status: "UNKNOWN" } => "status"
+    }.each do |params, id|
+      put "/tasks/#{task.id}", params
+      assert_equal 422, last_response.status
+      assert_includes field_tag(id), " autofocus "
+      assert_equal 1, last_response.body.scan("autofocus").size
+    end
+    post "/tasks", name: "掃除", content: ""
+    assert_includes field_tag("content"), " autofocus "
+    assert_equal 1, last_response.body.scan("autofocus").size
   end
 
   def test_form_keeps_filter
@@ -323,7 +407,7 @@ class WebTest < TodoTestCase
   def test_navigation_keeps_query
     get "/tasks", q: "a&b", status: "DONE"
     assert_includes last_response.body, 'href="/tasks?status=PENDING&amp;q=a%26b"'
-    assert_match %r{<a href="/tasks\?q=a%26b"[^>]*>All Tasks}, last_response.body
+    assert_match %r{<a href="/tasks\?q=a%26b"[^>]*>すべて}, last_response.body
   end
 
   def test_query_is_carried_through_operations
