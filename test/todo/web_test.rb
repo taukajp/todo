@@ -290,6 +290,62 @@ class WebTest < TodoTestCase
     assert_equal "/tasks?status=DONE", location
   end
 
+  def test_index_searches_within_status
+    ids = %w[NOT_YET DONE DONE].map { |status| create_task(name: "週次レポート", status: status).id }
+    create_task(name: "掃除", status: "DONE")
+    get "/tasks", q: "レポート"
+    assert_equal ids.reverse, listed_ids
+    get "/tasks", q: "　レポート ", status: "DONE"
+    assert_equal ids.last(2).reverse, listed_ids
+    assert_includes last_response.body, "「レポート」の検索結果: 2件"
+    assert_match(/<input type="search" name="q" value="レポート"/, last_response.body)
+    assert_includes last_response.body, '<input type="hidden" name="status" value="DONE">'
+    assert_match %r{<a href="/tasks\?status=DONE"[^>]*>検索を解除}, last_response.body
+  end
+
+  def test_index_search_without_results
+    create_task
+    get "/tasks", q: "<b>なし</b>"
+    assert_includes last_response.body, "条件に合うタスクはありません"
+    refute_includes last_response.body, "<b>なし"
+  end
+
+  def test_blank_or_malformed_query_shows_all
+    create_task
+    ["q=", "q=%20%E3%80%80", "q[]=x", "q[a]=x"].each do |query|
+      get "/tasks?#{query}"
+      assert last_response.ok?, query
+      assert_equal 1, listed_ids.size, query
+      refute_includes last_response.body, "検索結果"
+    end
+  end
+
+  def test_navigation_keeps_query
+    get "/tasks", q: "a&b", status: "DONE"
+    assert_includes last_response.body, 'href="/tasks?status=PENDING&amp;q=a%26b"'
+    assert_match %r{<a href="/tasks\?q=a%26b"[^>]*>All Tasks}, last_response.body
+  end
+
+  def test_query_is_carried_through_operations
+    task = create_task(name: "a&b")
+    get "/tasks", q: "a&b", status: "NOT_YET"
+    assert_includes last_response.body, 'href="/tasks/new?filter=NOT_YET&amp;q=a%26b"'
+    # 完了と削除のフォーム
+    assert_equal 2, last_response.body.scan('<input type="hidden" name="q" value="a&amp;b">').size
+
+    get "/tasks/#{task.id}/edit", q: "a&b", filter: "NOT_YET"
+    assert_includes last_response.body, '<input type="hidden" name="q" value="a&amp;b">'
+    assert_match %r{<a href="/tasks\?status=NOT_YET&amp;q=a%26b"[^>]*>一覧に戻る}, last_response.body
+
+    put "/tasks/#{task.id}", status: "DONE", q: "a&b", filter: "NOT_YET"
+    assert_equal "/tasks?status=NOT_YET&q=a%26b", location
+    delete "/tasks/#{task.id}", q: "a&b"
+    assert_equal "/tasks?q=a%26b", location
+    post "/tasks", name: "掃除", content: "部屋", q: "レポート"
+    follow_redirect!
+    assert_includes last_response.body, "「レポート」の検索結果"
+  end
+
   def test_invalid_filter_is_ignored
     post "/tasks", name: "掃除", content: "部屋", filter: "//example.com"
     assert_equal "/tasks", location
