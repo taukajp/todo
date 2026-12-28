@@ -120,7 +120,7 @@ module Todo
         # @param attribute [Symbol] 入力欄の項目名
         # @return [String] Tailwind CSS のクラス
         def field_border(task, attribute)
-          task.errors.include?(attribute) ? "border-red-500" : "border-gray-300"
+          task.errors.include?(attribute) ? "border-red-500 focus:outline-2 focus:outline-red-600" : "border-gray-300"
         end
 
         # 入力欄を説明する要素の id（aria-describedby の値）

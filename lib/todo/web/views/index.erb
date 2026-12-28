@@ -28,7 +28,7 @@
 <% if @tasks.empty? %>
   <p class="text-gray-500"><%= @query ? "条件に合うタスクはありません" : "タスクはありません" %></p>
 <% else %>
-  <%# lg 未満では1タスクを1枚のカード、lg 以上では表として表示する %>
+  <%# lg 未満では1タスクを1枚のカード、lg 以上では表として表示する。カードでは ID を後ろの行に移す %>
   <table class="block w-full border-collapse text-sm lg:table lg:bg-white lg:shadow-sm">
     <thead class="hidden lg:table-header-group">
       <tr class="border-b border-gray-200 bg-gray-100 text-left whitespace-nowrap">
@@ -43,13 +43,13 @@
     <tbody class="block space-y-4 lg:table-row-group">
       <% @tasks.each do |task| %>
         <% done = task.status == "DONE" %>
-        <tr class="block rounded border border-gray-200 bg-white p-3 shadow-sm lg:table-row lg:rounded-none lg:border-0 lg:border-b lg:p-0 lg:shadow-none">
-          <td class="block px-1 text-gray-500 lg:table-cell lg:p-2 lg:text-inherit"><span class="lg:hidden">ID: </span><%= task.id %></td>
-          <td class="block px-1 py-1 text-base font-semibold wrap-anywhere lg:table-cell lg:min-w-48 lg:p-2 lg:text-sm <%= "text-gray-500" if done %>"><%= task.name %></td>
-          <td class="block px-1 py-1 whitespace-pre-wrap wrap-anywhere lg:table-cell lg:min-w-48 lg:p-2 <%= done ? "text-gray-500" : "text-gray-600" %>"><%= task.content %></td>
-          <td class="block px-1 py-1 whitespace-nowrap lg:table-cell lg:p-2"><span class="text-gray-500 lg:hidden">ステータス: </span><span class="inline-block rounded-full px-2 py-0.5 text-xs font-semibold <%= STATUS_COLORS[task.status] %>"><%= task.status %></span></td>
-          <td class="block px-1 whitespace-nowrap text-gray-500 lg:table-cell lg:p-2"><span class="lg:hidden">更新日時: </span><time datetime="<%= task.updated_at.iso8601 %>" title="<%= format_time(task.updated_at) %>"><%= format_short_time(task.updated_at) %></time></td>
-          <td class="block px-1 pt-3 lg:table-cell lg:p-2">
+        <tr class="flex flex-wrap items-center gap-x-3 rounded border border-gray-200 bg-white p-3 shadow-sm lg:table-row lg:rounded-none lg:border-0 lg:border-b lg:p-0 lg:shadow-none">
+          <td class="order-1 text-gray-500 lg:table-cell lg:p-2 lg:text-inherit"><span class="lg:hidden">ID: </span><%= task.id %></td>
+          <td class="w-full text-base font-semibold wrap-anywhere lg:table-cell lg:min-w-48 lg:p-2 lg:text-sm <%= "text-gray-500" if done %>"><%= task.name %></td>
+          <td class="w-full pt-1 pb-2 whitespace-pre-wrap wrap-anywhere lg:table-cell lg:min-w-48 lg:p-2 <%= done ? "text-gray-500" : "text-gray-600" %>"><%= task.content %></td>
+          <td class="whitespace-nowrap lg:table-cell lg:p-2"><span class="sr-only lg:hidden">ステータス: </span><span class="inline-block rounded-full px-2 py-0.5 text-xs font-semibold <%= STATUS_COLORS[task.status] %>"><%= task.status %></span></td>
+          <td class="order-2 whitespace-nowrap text-gray-500 lg:table-cell lg:p-2"><span class="lg:hidden">更新 </span><time datetime="<%= task.updated_at.iso8601 %>" title="<%= format_time(task.updated_at) %>"><%= format_short_time(task.updated_at) %></time></td>
+          <td class="order-3 ml-auto pt-2 lg:table-cell lg:p-2">
             <div class="flex items-center justify-end gap-3 whitespace-nowrap lg:gap-2">
               <% unless done %>
                 <form action="/tasks/<%= task.id %>" method="post">

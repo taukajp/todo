@@ -10,9 +10,12 @@
   <nav class="bg-slate-800 text-white">
     <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 px-4 py-2 md:py-3">
       <a href="/tasks" class="inline-flex min-h-11 w-full items-center text-lg font-bold md:min-h-0 md:w-auto">Todo Application</a>
-      <% nav_items.each do |title, href, status| %>
-        <a href="<%= href %>" class="inline-flex min-h-11 items-center text-sm whitespace-nowrap hover:text-sky-300 md:min-h-0 <%= 'text-sky-300 font-semibold' if request.get? && request.path_info == '/tasks' && status == @status %>"><%= title %></a>
-      <% end %>
+      <div class="-mx-2 flex flex-wrap items-center md:mx-0 md:gap-x-1">
+        <% nav_items.each do |title, href, status| %>
+          <% current = request.get? && request.path_info == "/tasks" && status == @status %>
+          <a href="<%= href %>" <%= 'aria-current=page' if current %> class="inline-flex min-h-11 items-center rounded px-2 text-sm whitespace-nowrap md:min-h-9 md:px-3 <%= current ? "bg-slate-600 font-semibold" : "hover:bg-slate-700" %>"><%= title %></a>
+        <% end %>
+      </div>
     </div>
   </nav>
   <main class="mx-auto max-w-5xl px-4 py-6 md:py-8">
