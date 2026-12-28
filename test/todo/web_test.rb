@@ -423,6 +423,46 @@ class WebTest < TodoTestCase
     assert_equal "/tasks?status=NOT_YET", location
   end
 
+  def test_index_sorts_tasks
+    ids = create_tasks(3)
+    Todo::Task.find(ids[1]).update!(updated_at: 1.hour.from_now)
+    {
+      "newest" => ids.reverse, "oldest" => ids, "updated" => [ids[1], ids[2], ids[0]]
+    }.each do |sort, expected|
+      get "/tasks", sort: sort
+      assert_equal expected, listed_ids, sort
+      assert_equal [sort], last_response.body.scan(/<option value="(\w+)" selected>/).flatten
+    end
+    ["sort=UNKNOWN", "sort=", "sort[]=oldest"].each do |query|
+      get "/tasks?#{query}"
+      assert_equal ids.reverse, listed_ids, query
+    end
+  end
+
+  def test_sort_works_with_other_conditions
+    ids = create_tasks(21, status: "DONE")
+    create_task(name: "名前", status: "NOT_YET")
+    get "/tasks", status: "DONE", q: "名前", sort: "oldest", page: 2
+    assert_equal ids.last(1), listed_ids
+    assert_includes last_response.body, '<a href="/tasks?status=DONE&amp;q=%E5%90%8D%E5%89%8D&amp;sort=oldest" rel="prev"'
+    assert_match %r{<a href="/tasks\?status=DONE&amp;sort=oldest"[^>]*>検索を解除}, last_response.body
+    assert_includes last_response.body, 'href="/tasks?status=PENDING&amp;q=%E5%90%8D%E5%89%8D&amp;sort=oldest"'
+    # 完了済みなので、行のフォームは削除だけ
+    assert_equal 1, last_response.body.scan('<input type="hidden" name="sort" value="oldest">').size
+  end
+
+  def test_sort_is_carried_through_operations
+    task = create_task
+    get "/tasks/#{task.id}/edit", sort: "updated"
+    assert_includes last_response.body, '<input type="hidden" name="sort" value="updated">'
+    put "/tasks/#{task.id}", name: "更新", sort: "updated", page: 2
+    assert_equal "/tasks?sort=updated&page=2", location
+    post "/tasks", name: "掃除", content: "部屋", sort: "oldest", page: 2
+    assert_equal "/tasks?sort=oldest", location
+    delete "/tasks/#{task.id}", sort: "newest"
+    assert_equal "/tasks", location
+  end
+
   def test_invalid_filter_is_ignored
     post "/tasks", name: "掃除", content: "部屋", filter: "//example.com"
     assert_equal "/tasks", location
