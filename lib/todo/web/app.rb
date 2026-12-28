@@ -17,7 +17,10 @@ module Todo
       }.freeze
 
       # 一覧画面の見出し（ステータスごと。nil は絞り込みなし）
-      LIST_TITLES = { nil => "すべて", **STATUS_LABELS }.freeze
+      LIST_TITLES = { nil => "すべてのタスク", **STATUS_LABELS }.freeze
+
+      # ナビゲーションの項目名（ステータスごと。nil は絞り込みなし）
+      NAV_LABELS = { nil => "すべて", **STATUS_LABELS }.freeze
 
       # ステータスのバッジの色（Tailwind CSS のクラス）
       STATUS_COLORS = {
@@ -76,7 +79,7 @@ module Todo
         #
         # @return [Array<Array(String, String, String, nil)>]
         def nav_items
-          LIST_TITLES.map do |status, title|
+          NAV_LABELS.map do |status, title|
             [title, list_path(@conditions.merge(status: status, page: nil)), status]
           end
         end

@@ -25,7 +25,7 @@ class WebTest < TodoTestCase
     create_task(name: "B", status: "DONE")
     get "/tasks"
     assert last_response.ok?
-    assert_includes last_response.body, "<h1 class=\"text-2xl font-bold\">すべて</h1>"
+    assert_includes last_response.body, "<h1 class=\"text-2xl font-bold\">すべてのタスク</h1>"
     assert_includes last_response.body, "A"
     assert_includes last_response.body, "B"
   end
@@ -57,7 +57,7 @@ class WebTest < TodoTestCase
     create_task(name: "未着手のタスク")
     get "/tasks", status: "UNKNOWN"
     assert last_response.ok?
-    assert_includes last_response.body, "<h1 class=\"text-2xl font-bold\">すべて</h1>"
+    assert_includes last_response.body, "<h1 class=\"text-2xl font-bold\">すべてのタスク</h1>"
     assert_includes last_response.body, "未着手のタスク"
   end
 
