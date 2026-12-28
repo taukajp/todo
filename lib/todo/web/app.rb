@@ -23,6 +23,16 @@ module Todo
         "PENDING" => "bg-amber-100 text-amber-800"
       }.freeze
 
+      # 一覧画面の並び順の初期値
+      DEFAULT_SORT = "newest"
+
+      # 一覧画面の並び順（sort パラメータの値 => 選択欄の表示, 並べ替えの条件）
+      SORTS = {
+        DEFAULT_SORT => ["新しい順", { id: :desc }],
+        "oldest" => ["古い順", { id: :asc }],
+        "updated" => ["更新が新しい順", { updated_at: :desc, id: :desc }]
+      }.freeze
+
       # 一覧画面の1ページに表示する件数
       PER_PAGE = 20
 
@@ -103,13 +113,14 @@ module Todo
         redirect "/tasks"
       end
 
-      # 一覧画面。status が正しい値なら絞り込み、q があれば検索して、新しい順に表示する
+      # 一覧画面。status が正しい値なら絞り込み、q があれば検索して、sort の順に表示する
       get "/tasks" do
         @conditions = conditions_from(:status)
         @status, @query = @conditions.values_at(:status, :q)
+        @sort = @conditions[:sort] || DEFAULT_SORT
         @title = LIST_TITLES.fetch(@status)
         @notice = session.delete(:notice)
-        @tasks = Task.order(id: :desc)
+        @tasks = Task.order(SORTS.fetch(@sort).last)
         @tasks = @tasks.where(status: @status) if @status
         @tasks = @tasks.search(@query) if @query
         paginate
@@ -157,7 +168,7 @@ module Todo
 
       private
 
-      # パラメータから一覧の表示条件を取り出す。不正な値や空の値は nil にする
+      # パラメータから一覧の表示条件を取り出す。不正な値、空の値、初期値は nil にする
       #
       # @param status_key [Symbol] 絞り込みのステータスが入っているパラメータの名前
       # @return [Hash{Symbol => String, Integer, nil}]
@@ -165,7 +176,13 @@ module Todo
         status = params[status_key]
         query = params[:q]
         query = query.is_a?(String) ? query.scrub("").gsub(/\A[[:space:]]+|[[:space:]]+\z/, "") : ""
-        { status: (status if Task.statuses.key?(status)), q: query.presence, page: page_from(params[:page]) }
+        sort = params[:sort]
+        {
+          status: (status if Task.statuses.key?(status)),
+          q: query.presence,
+          sort: (sort if SORTS.key?(sort) && sort != DEFAULT_SORT),
+          page: page_from(params[:page])
+        }
       end
 
       # ページ番号のパラメータを数値にする
