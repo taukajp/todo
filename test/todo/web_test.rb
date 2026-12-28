@@ -282,6 +282,35 @@ class WebTest < TodoTestCase
     end
   end
 
+  # 入力欄の開始タグ
+  def field_tag(id)
+    last_response.body[/<(?:input|textarea|select) id="#{id}"[^>]*>/]
+  end
+
+  def test_form_marks_only_invalid_fields
+    post "/tasks", name: "掃除", content: ""
+    assert_includes field_tag("content"), "border-red-500"
+    assert_includes field_tag("content"), 'aria-invalid="true"'
+    assert_includes field_tag("content"), 'aria-describedby="content-error"'
+    assert_match(/<p id="content-error"[^>]*>内容を入力してください</, last_response.body)
+    refute_includes field_tag("name"), "border-red-500"
+    assert_includes field_tag("name"), 'aria-invalid="false"'
+    refute_includes last_response.body, 'id="name-error"'
+    # タイトルの下のまとめも残す
+    assert_includes last_response.body, "<li>内容を入力してください</li>"
+  end
+
+  def test_edit_form_marks_invalid_fields
+    task = create_task
+    put "/tasks/#{task.id}", name: "あ" * 141, status: "UNKNOWN"
+    assert_includes field_tag("name"), 'aria-describedby="name-hint name-error"'
+    assert_match(/<p id="name-error"[^>]*>タスク名は140文字以内で入力してください</, last_response.body)
+    assert_match(/<p id="status-error"[^>]*>ステータスは /, last_response.body)
+    get "/tasks/#{task.id}/edit"
+    refute_includes last_response.body, "-error"
+    refute_includes last_response.body, "border-red-500"
+  end
+
   def test_name_is_focused_only_on_create_form
     task = create_task
     get "/tasks/new"
