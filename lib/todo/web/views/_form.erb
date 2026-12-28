@@ -21,7 +21,7 @@
       <label for="status" class="block text-sm font-semibold">ステータス</label>
       <select id="status" name="status" aria-describedby="<%= described_by(task, :status) %>" aria-invalid="<%= task.errors.include?(:status) %>" <%= "autofocus" if focused == :status %> class="mt-1 min-h-11 rounded border <%= field_border(task, :status) %> bg-white p-2">
         <% Todo::Task.statuses.each_key do |status| %>
-          <option value="<%= status %>" <%= "selected" if task.status == status %>><%= status %></option>
+          <option value="<%= status %>" <%= "selected" if task.status == status %>><%= STATUS_LABELS[status] %></option>
         <% end %>
       </select>
       <%== erb :_field_error, layout: false, locals: { task: task, attribute: :status } %>

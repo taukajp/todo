@@ -47,7 +47,7 @@
           <td class="order-1 text-gray-500 lg:table-cell lg:p-2 lg:text-inherit"><span class="lg:hidden">ID: </span><%= task.id %></td>
           <td class="w-full text-base font-semibold wrap-anywhere lg:table-cell lg:min-w-48 lg:p-2 lg:text-sm <%= "text-gray-500" if done %>"><%= task.name %></td>
           <td class="w-full pt-1 pb-2 whitespace-pre-wrap wrap-anywhere lg:table-cell lg:min-w-48 lg:p-2 <%= done ? "text-gray-500" : "text-gray-600" %>"><%= task.content %></td>
-          <td class="whitespace-nowrap lg:table-cell lg:p-2"><span class="sr-only lg:hidden">ステータス: </span><span class="inline-block rounded-full px-2 py-0.5 text-xs font-semibold <%= STATUS_COLORS[task.status] %>"><%= task.status %></span></td>
+          <td class="whitespace-nowrap lg:table-cell lg:p-2"><span class="sr-only lg:hidden">ステータス: </span><span class="inline-block rounded-full px-2 py-0.5 text-xs font-semibold <%= STATUS_COLORS[task.status] %>"><%= STATUS_LABELS[task.status] %></span></td>
           <td class="order-2 whitespace-nowrap text-gray-500 lg:table-cell lg:p-2"><span class="lg:hidden">更新 </span><time datetime="<%= task.updated_at.iso8601 %>" title="<%= format_time(task.updated_at) %>"><%= format_short_time(task.updated_at) %></time></td>
           <td class="order-3 ml-auto pt-2 lg:table-cell lg:p-2">
             <div class="flex items-center justify-end gap-3 whitespace-nowrap lg:gap-2">

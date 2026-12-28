@@ -9,13 +9,15 @@ module Todo
   module Web
     # Todo タスクを画面で操作する Sinatra アプリケーション
     class App < Sinatra::Base
-      # 一覧画面の見出し（ステータスごと）
-      LIST_TITLES = {
-        nil => "All Tasks",
-        "NOT_YET" => "NOT YET Tasks",
-        "DONE" => "DONE Tasks",
-        "PENDING" => "PENDING Tasks"
+      # 画面に表示するステータスの名前
+      STATUS_LABELS = {
+        "NOT_YET" => "未着手",
+        "DONE" => "完了",
+        "PENDING" => "保留"
       }.freeze
+
+      # 一覧画面の見出し（ステータスごと。nil は絞り込みなし）
+      LIST_TITLES = { nil => "すべて", **STATUS_LABELS }.freeze
 
       # ステータスのバッジの色（Tailwind CSS のクラス）
       STATUS_COLORS = {

@@ -25,7 +25,7 @@ class WebTest < TodoTestCase
     create_task(name: "B", status: "DONE")
     get "/tasks"
     assert last_response.ok?
-    assert_includes last_response.body, "<h1 class=\"text-2xl font-bold\">All Tasks</h1>"
+    assert_includes last_response.body, "<h1 class=\"text-2xl font-bold\">すべて</h1>"
     assert_includes last_response.body, "A"
     assert_includes last_response.body, "B"
   end
@@ -48,7 +48,7 @@ class WebTest < TodoTestCase
     create_task(name: "完了したタスク", status: "DONE")
     get "/tasks", status: "DONE"
     assert last_response.ok?
-    assert_includes last_response.body, "DONE Tasks"
+    assert_includes last_response.body, "<h1 class=\"text-2xl font-bold\">完了</h1>"
     assert_includes last_response.body, "完了したタスク"
     refute_includes last_response.body, "未着手のタスク"
   end
@@ -57,7 +57,7 @@ class WebTest < TodoTestCase
     create_task(name: "未着手のタスク")
     get "/tasks", status: "UNKNOWN"
     assert last_response.ok?
-    assert_includes last_response.body, "<h1 class=\"text-2xl font-bold\">All Tasks</h1>"
+    assert_includes last_response.body, "<h1 class=\"text-2xl font-bold\">すべて</h1>"
     assert_includes last_response.body, "未着手のタスク"
   end
 
@@ -66,7 +66,7 @@ class WebTest < TodoTestCase
     get "/tasks"
     body = last_response.body
     nav_html = body[%r{<nav.*?</nav>}m]
-    nav = ["Todo Application", "All Tasks", "NOT YET Tasks", "DONE Tasks", "PENDING Tasks"]
+    nav = ["Todo Application", "すべて", "未着手", "完了", "保留"]
     positions = nav.map { |label| nav_html.index(label) }
     assert positions.all?, "ナビゲーションの項目がありません"
     assert_equal positions.sort, positions, "ナビゲーションの並び順が違います"
@@ -118,7 +118,7 @@ class WebTest < TodoTestCase
   end
 
   def test_navigation_highlights_only_on_index
-    selected = /<a href="\/tasks" aria-current=page [^>]*>All Tasks</
+    selected = /<a href="\/tasks" aria-current=page [^>]*>すべて</
     get "/tasks"
     assert_match selected, last_response.body
     assert_equal 1, last_response.body.scan("aria-current").size
@@ -241,10 +241,11 @@ class WebTest < TodoTestCase
     colors = Todo::Web::App::STATUS_COLORS
     assert_equal Todo::Task.statuses.keys, colors.keys
     assert_equal colors.size, colors.values.uniq.size
+    labels = { "NOT_YET" => "未着手", "DONE" => "完了", "PENDING" => "保留" }
     colors.each_key { |status| create_task(status: status) }
     get "/tasks"
     colors.each do |status, color|
-      assert_match %r{<span class="[^"]*#{color}">#{status}</span>}, last_response.body
+      assert_match %r{<span class="[^"]*#{color}">#{labels.fetch(status)}</span>}, last_response.body
     end
   end
 
@@ -319,6 +320,13 @@ class WebTest < TodoTestCase
     assert_equal 1, last_response.body.scan("autofocus").size
     get "/tasks/#{task.id}/edit"
     refute_includes last_response.body, "autofocus"
+  end
+
+  def test_edit_form_shows_japanese_status_labels
+    task = create_task(status: "PENDING")
+    get "/tasks/#{task.id}/edit"
+    options = last_response.body.scan(%r{<option value="(\w+)" (selected)?>([^<]+)</option>})
+    assert_equal [["NOT_YET", nil, "未着手"], ["DONE", nil, "完了"], %w[PENDING selected 保留]], options
   end
 
   def test_first_invalid_field_is_focused
@@ -399,7 +407,7 @@ class WebTest < TodoTestCase
   def test_navigation_keeps_query
     get "/tasks", q: "a&b", status: "DONE"
     assert_includes last_response.body, 'href="/tasks?status=PENDING&amp;q=a%26b"'
-    assert_match %r{<a href="/tasks\?q=a%26b"[^>]*>All Tasks}, last_response.body
+    assert_match %r{<a href="/tasks\?q=a%26b"[^>]*>すべて}, last_response.body
   end
 
   def test_query_is_carried_through_operations
