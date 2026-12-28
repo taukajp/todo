@@ -1,0 +1,14 @@
+<% first = (@page - 1) * PER_PAGE + 1 %>
+<nav aria-label="ページ切り替え" class="mt-6 flex items-center justify-between gap-2 text-sm">
+  <% if @page > 1 %>
+    <a href="<%= list_path(@conditions.merge(page: @page > 2 ? @page - 1 : nil)) %>" rel="prev" class="inline-flex min-h-11 items-center rounded border border-gray-300 bg-white px-4 hover:bg-gray-100">前へ</a>
+  <% else %>
+    <span class="inline-flex min-h-11 items-center rounded border border-gray-200 px-4 text-gray-400">前へ</span>
+  <% end %>
+  <p class="text-center"><%= @page %> / <%= @total_pages %>ページ <span class="inline-block text-gray-600">（全<%= @total %>件中 <%= first %>〜<%= [first + PER_PAGE - 1, @total].min %>件）</span></p>
+  <% if @page < @total_pages %>
+    <a href="<%= list_path(@conditions.merge(page: @page + 1)) %>" rel="next" class="inline-flex min-h-11 items-center rounded border border-gray-300 bg-white px-4 hover:bg-gray-100">次へ</a>
+  <% else %>
+    <span class="inline-flex min-h-11 items-center rounded border border-gray-200 px-4 text-gray-400">次へ</span>
+  <% end %>
+</nav>

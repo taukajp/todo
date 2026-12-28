@@ -23,6 +23,9 @@ module Todo
         "PENDING" => "bg-amber-100 text-amber-800"
       }.freeze
 
+      # 一覧画面の1ページに表示する件数
+      PER_PAGE = 20
+
       # 起動時の初期ポート番号（Sinatra の初期値）
       DEFAULT_PORT = 4567
 
@@ -48,13 +51,13 @@ module Todo
         # @return [Array<Array(String, String, String, nil)>]
         def nav_items
           LIST_TITLES.map do |status, title|
-            [title, list_path(@conditions.merge(status: status)), status]
+            [title, list_path(@conditions.merge(status: status, page: nil)), status]
           end
         end
 
         # 一覧画面のパス
         #
-        # @param conditions [Hash{Symbol => String, nil}] 一覧の表示条件（nil の項目は付けない）
+        # @param conditions [Hash{Symbol => String, Integer, nil}] 一覧の表示条件（nil の項目は付けない）
         # @return [String]
         def list_path(conditions = @conditions)
           path_with_query("/tasks", conditions)
@@ -72,7 +75,7 @@ module Todo
         #
         # タスク自身の status と区別するため、絞り込みのステータスは filter という名前で渡す。
         #
-        # @return [Hash{Symbol => String}]
+        # @return [Hash{Symbol => String, Integer}]
         def carried_params
           { filter: @conditions[:status], **@conditions.except(:status) }.compact
         end
@@ -80,7 +83,7 @@ module Todo
         # パスにクエリ文字列を付ける
         #
         # @param path [String]
-        # @param query [Hash{Symbol => String, nil}] nil の項目は付けない
+        # @param query [Hash{Symbol => String, Integer, nil}] nil の項目は付けない
         # @return [String]
         def path_with_query(path, query)
           query = query.compact
@@ -109,6 +112,7 @@ module Todo
         @tasks = Task.order(id: :desc)
         @tasks = @tasks.where(status: @status) if @status
         @tasks = @tasks.search(@query) if @query
+        paginate
         erb :index
       end
 
@@ -119,7 +123,7 @@ module Todo
 
       post "/tasks" do
         @task = Task.new(name: params[:name], content: params[:content])
-        return redirect_to_list("タスク「#{@task.name}」を作成しました") if @task.save
+        return redirect_to_list("タスク「#{@task.name}」を作成しました", page: nil) if @task.save
 
         status 422
         erb :new
@@ -156,21 +160,42 @@ module Todo
       # パラメータから一覧の表示条件を取り出す。不正な値や空の値は nil にする
       #
       # @param status_key [Symbol] 絞り込みのステータスが入っているパラメータの名前
-      # @return [Hash{Symbol => String, nil}]
+      # @return [Hash{Symbol => String, Integer, nil}]
       def conditions_from(status_key)
         status = params[status_key]
         query = params[:q]
         query = query.is_a?(String) ? query.scrub("").gsub(/\A[[:space:]]+|[[:space:]]+\z/, "") : ""
-        { status: (status if Task.statuses.key?(status)), q: query.presence }
+        { status: (status if Task.statuses.key?(status)), q: query.presence, page: page_from(params[:page]) }
+      end
+
+      # ページ番号のパラメータを数値にする
+      #
+      # @param value [Object] パラメータの値
+      # @return [Integer, nil] 1ページ目、または不正な値なら nil
+      def page_from(value)
+        page = value.is_a?(String) && value.match?(/\A[0-9]+\z/) ? value.to_i : 1
+        page if page > 1
+      end
+
+      # 一覧を、表示するページの分だけに絞る。最後のページを超えていたら最後のページにする
+      #
+      # @return [void]
+      def paginate
+        @total = @tasks.count
+        @total_pages = [@total.ceildiv(PER_PAGE), 1].max
+        @page = [@conditions[:page] || 1, @total_pages].min
+        @conditions[:page] = (@page if @page > 1)
+        @tasks = @tasks.limit(PER_PAGE).offset((@page - 1) * PER_PAGE)
       end
 
       # 成功メッセージを保存し、元の表示条件の一覧へリダイレクトする
       #
       # @param notice [String] 一覧画面に1回だけ表示するメッセージ
+      # @param overrides [Hash{Symbol => String, Integer, nil}] 元の一覧から変える表示条件
       # @return [void]
-      def redirect_to_list(notice)
+      def redirect_to_list(notice, **overrides)
         session[:notice] = notice
-        redirect list_path
+        redirect list_path(@conditions.merge(overrides))
       end
 
       # URL の id でタスクを探す。見つからなければ 404 にする
