@@ -290,6 +290,179 @@ class WebTest < TodoTestCase
     assert_equal "/tasks?status=DONE", location
   end
 
+  def test_index_searches_within_status
+    ids = %w[NOT_YET DONE DONE].map { |status| create_task(name: "週次レポート", status: status).id }
+    create_task(name: "掃除", status: "DONE")
+    get "/tasks", q: "レポート"
+    assert_equal ids.reverse, listed_ids
+    get "/tasks", q: "　レポート ", status: "DONE"
+    assert_equal ids.last(2).reverse, listed_ids
+    assert_includes last_response.body, "「レポート」の検索結果: 2件"
+    assert_match(/<input type="search" name="q" value="レポート"/, last_response.body)
+    assert_includes last_response.body, '<input type="hidden" name="status" value="DONE">'
+    assert_match %r{<a href="/tasks\?status=DONE"[^>]*>検索を解除}, last_response.body
+  end
+
+  def test_index_search_without_results
+    create_task
+    get "/tasks", q: "<b>なし</b>"
+    assert_includes last_response.body, "条件に合うタスクはありません"
+    refute_includes last_response.body, "<b>なし"
+  end
+
+  def test_blank_or_malformed_query_shows_all
+    create_task
+    ["q=", "q=%20%E3%80%80", "q[]=x", "q[a]=x"].each do |query|
+      get "/tasks?#{query}"
+      assert last_response.ok?, query
+      assert_equal 1, listed_ids.size, query
+      refute_includes last_response.body, "検索結果"
+    end
+  end
+
+  def test_navigation_keeps_query
+    get "/tasks", q: "a&b", status: "DONE"
+    assert_includes last_response.body, 'href="/tasks?status=PENDING&amp;q=a%26b"'
+    assert_match %r{<a href="/tasks\?q=a%26b"[^>]*>All Tasks}, last_response.body
+  end
+
+  def test_query_is_carried_through_operations
+    task = create_task(name: "a&b")
+    get "/tasks", q: "a&b", status: "NOT_YET"
+    assert_includes last_response.body, 'href="/tasks/new?filter=NOT_YET&amp;q=a%26b"'
+    # 完了と削除のフォーム
+    assert_equal 2, last_response.body.scan('<input type="hidden" name="q" value="a&amp;b">').size
+
+    get "/tasks/#{task.id}/edit", q: "a&b", filter: "NOT_YET"
+    assert_includes last_response.body, '<input type="hidden" name="q" value="a&amp;b">'
+    assert_match %r{<a href="/tasks\?status=NOT_YET&amp;q=a%26b"[^>]*>一覧に戻る}, last_response.body
+
+    put "/tasks/#{task.id}", status: "DONE", q: "a&b", filter: "NOT_YET"
+    assert_equal "/tasks?status=NOT_YET&q=a%26b", location
+    delete "/tasks/#{task.id}", q: "a&b"
+    assert_equal "/tasks?q=a%26b", location
+    post "/tasks", name: "掃除", content: "部屋", q: "レポート"
+    follow_redirect!
+    assert_includes last_response.body, "「レポート」の検索結果"
+  end
+
+  # 名前が「名前1」から始まるタスクをまとめて作り、ID を作成順に返す
+  def create_tasks(count, **attrs)
+    Array.new(count) { |index| create_task(name: "名前#{index + 1}", **attrs).id }
+  end
+
+  def test_pager_is_hidden_for_single_page
+    create_tasks(20)
+    get "/tasks"
+    assert_equal 20, listed_ids.size
+    refute_includes last_response.body, "ページ切り替え"
+  end
+
+  def test_index_is_split_into_pages
+    ids = create_tasks(45).reverse
+    { 1 => ids[0, 20], 2 => ids[20, 20], 3 => ids[40, 5] }.each do |page, expected|
+      get "/tasks", page: page
+      assert_equal expected, listed_ids
+      assert_includes last_response.body, "#{page} / 3ページ"
+    end
+    assert_includes last_response.body, "全45件中 41〜45件"
+  end
+
+  def test_pager_links_keep_conditions
+    create_tasks(45, status: "DONE")
+    get "/tasks", status: "DONE", q: "名前", page: 2
+    links = last_response.body.scan(/<a href="([^"]*)" rel="(prev|next)"/)
+    query = "status=DONE&amp;q=%E5%90%8D%E5%89%8D"
+    assert_equal [["/tasks?#{query}", "prev"], ["/tasks?#{query}&amp;page=3", "next"]], links
+    assert_includes last_response.body, "「名前」の検索結果: 45件"
+
+    get "/tasks"
+    assert_equal ["next"], last_response.body.scan(/ rel="(prev|next)"/).flatten
+    get "/tasks", page: 3
+    assert_equal ["prev"], last_response.body.scan(/ rel="(prev|next)"/).flatten
+  end
+
+  def test_changing_conditions_returns_to_first_page
+    create_tasks(45)
+    get "/tasks", q: "名前", page: 2
+    nav_html = last_response.body[%r{<nav class=.*?</nav>}m]
+    refute_includes nav_html, "page="
+    assert_match %r{<a href="/tasks"[^>]*>検索を解除}, last_response.body
+    refute_includes last_response.body[%r{<form[^>]*role="search".*?</form>}m], "page"
+  end
+
+  def test_out_of_range_or_invalid_page
+    ids = create_tasks(21).reverse
+    [4, "9" * 30].each do |page|
+      get "/tasks", page: page
+      assert_equal ids.last(1), listed_ids
+      # 行の操作にも、実際に表示しているページを引き継ぐ
+      assert_includes last_response.body, '<input type="hidden" name="page" value="2">'
+    end
+    ["page=0", "page=-1", "page=abc", "page=", "page[]=2"].each do |query|
+      get "/tasks?#{query}"
+      assert_equal ids.first(20), listed_ids, query
+    end
+    get "/tasks", q: "なし", page: 2
+    assert_includes last_response.body, "条件に合うタスクはありません"
+  end
+
+  def test_operations_return_to_same_page_except_create
+    ids = create_tasks(21)
+    put "/tasks/#{ids[0]}", name: "更新", page: 2
+    assert_equal "/tasks?page=2", location
+    get "/tasks/new", page: 2
+    assert_match %r{<a href="/tasks\?page=2"[^>]*>一覧に戻る}, last_response.body
+    # 最後のページの最後の1件を削除したら、残っている最後のページを表示する
+    delete "/tasks/#{ids[0]}", page: 2
+    assert_equal "/tasks?page=2", location
+    follow_redirect!
+    assert_equal ids.drop(1).reverse, listed_ids
+    # 新しいタスクは先頭に出るので、1ページ目に戻る
+    post "/tasks", name: "掃除", content: "部屋", filter: "NOT_YET", page: 2
+    assert_equal "/tasks?status=NOT_YET", location
+  end
+
+  def test_index_sorts_tasks
+    ids = create_tasks(3)
+    Todo::Task.find(ids[1]).update!(updated_at: 1.hour.from_now)
+    {
+      "newest" => ids.reverse, "oldest" => ids, "updated" => [ids[1], ids[2], ids[0]]
+    }.each do |sort, expected|
+      get "/tasks", sort: sort
+      assert_equal expected, listed_ids, sort
+      assert_equal [sort], last_response.body.scan(/<option value="(\w+)" selected>/).flatten
+    end
+    ["sort=UNKNOWN", "sort=", "sort[]=oldest"].each do |query|
+      get "/tasks?#{query}"
+      assert_equal ids.reverse, listed_ids, query
+    end
+  end
+
+  def test_sort_works_with_other_conditions
+    ids = create_tasks(21, status: "DONE")
+    create_task(name: "名前", status: "NOT_YET")
+    get "/tasks", status: "DONE", q: "名前", sort: "oldest", page: 2
+    assert_equal ids.last(1), listed_ids
+    assert_includes last_response.body, '<a href="/tasks?status=DONE&amp;q=%E5%90%8D%E5%89%8D&amp;sort=oldest" rel="prev"'
+    assert_match %r{<a href="/tasks\?status=DONE&amp;sort=oldest"[^>]*>検索を解除}, last_response.body
+    assert_includes last_response.body, 'href="/tasks?status=PENDING&amp;q=%E5%90%8D%E5%89%8D&amp;sort=oldest"'
+    # 完了済みなので、行のフォームは削除だけ
+    assert_equal 1, last_response.body.scan('<input type="hidden" name="sort" value="oldest">').size
+  end
+
+  def test_sort_is_carried_through_operations
+    task = create_task
+    get "/tasks/#{task.id}/edit", sort: "updated"
+    assert_includes last_response.body, '<input type="hidden" name="sort" value="updated">'
+    put "/tasks/#{task.id}", name: "更新", sort: "updated", page: 2
+    assert_equal "/tasks?sort=updated&page=2", location
+    post "/tasks", name: "掃除", content: "部屋", sort: "oldest", page: 2
+    assert_equal "/tasks?sort=oldest", location
+    delete "/tasks/#{task.id}", sort: "newest"
+    assert_equal "/tasks", location
+  end
+
   def test_invalid_filter_is_ignored
     post "/tasks", name: "掃除", content: "部屋", filter: "//example.com"
     assert_equal "/tasks", location
