@@ -34,6 +34,10 @@ module Todo
       # 成功メッセージを次の画面へ渡すために使う（Cookie は同じホストの他のアプリと名前を分ける）
       set :sessions, key: "todo.session", same_site: :lax
 
+      before do
+        @conditions = conditions_from(:filter)
+      end
+
       after do
         ActiveRecord::Base.connection_handler.clear_active_connections!
       end
@@ -44,32 +48,43 @@ module Todo
         # @return [Array<Array(String, String, String, nil)>]
         def nav_items
           LIST_TITLES.map do |status, title|
-            [title, list_path(status), status]
+            [title, list_path(@conditions.merge(status: status)), status]
           end
         end
 
         # 一覧画面のパス
         #
-        # @param status [String, nil] 絞り込むステータス。nil なら全件
+        # @param conditions [Hash{Symbol => String, nil}] 一覧の表示条件（nil の項目は付けない）
         # @return [String]
-        def list_path(status)
-          status ? "/tasks?status=#{status}" : "/tasks"
+        def list_path(conditions = @conditions)
+          path_with_query("/tasks", conditions)
         end
 
-        # 操作後に戻る一覧の絞り込みを付けたパス
+        # 操作後に同じ一覧へ戻れるように、表示条件を付けたパス
         #
         # @param path [String]
-        # @param filter [String, nil] 絞り込んでいるステータス
         # @return [String]
-        def with_filter(path, filter)
-          filter ? "#{path}?filter=#{filter}" : path
+        def with_conditions(path)
+          path_with_query(path, carried_params)
         end
 
-        # 操作後に戻る一覧の絞り込み。不正な値は無視する
+        # 作成・編集・削除の画面やリクエストに引き継ぐパラメータ
         #
-        # @return [String, nil]
-        def return_filter
-          params[:filter] if Task.statuses.key?(params[:filter])
+        # タスク自身の status と区別するため、絞り込みのステータスは filter という名前で渡す。
+        #
+        # @return [Hash{Symbol => String}]
+        def carried_params
+          { filter: @conditions[:status], **@conditions.except(:status) }.compact
+        end
+
+        # パスにクエリ文字列を付ける
+        #
+        # @param path [String]
+        # @param query [Hash{Symbol => String, nil}] nil の項目は付けない
+        # @return [String]
+        def path_with_query(path, query)
+          query = query.compact
+          query.empty? ? path : "#{path}?#{Rack::Utils.build_query(query)}"
         end
 
         # 日時を画面表示用の文字列にする
@@ -85,13 +100,15 @@ module Todo
         redirect "/tasks"
       end
 
-      # 一覧画面。status が正しい値なら絞り込み、それ以外は全件を、新しい順に表示する
+      # 一覧画面。status が正しい値なら絞り込み、q があれば検索して、新しい順に表示する
       get "/tasks" do
-        @status = Task.statuses.key?(params[:status]) ? params[:status] : nil
+        @conditions = conditions_from(:status)
+        @status, @query = @conditions.values_at(:status, :q)
         @title = LIST_TITLES.fetch(@status)
         @notice = session.delete(:notice)
         @tasks = Task.order(id: :desc)
         @tasks = @tasks.where(status: @status) if @status
+        @tasks = @tasks.search(@query) if @query
         erb :index
       end
 
@@ -136,13 +153,24 @@ module Todo
 
       private
 
-      # 成功メッセージを保存し、元の絞り込みの一覧へリダイレクトする
+      # パラメータから一覧の表示条件を取り出す。不正な値や空の値は nil にする
+      #
+      # @param status_key [Symbol] 絞り込みのステータスが入っているパラメータの名前
+      # @return [Hash{Symbol => String, nil}]
+      def conditions_from(status_key)
+        status = params[status_key]
+        query = params[:q]
+        query = query.is_a?(String) ? query.scrub("").gsub(/\A[[:space:]]+|[[:space:]]+\z/, "") : ""
+        { status: (status if Task.statuses.key?(status)), q: query.presence }
+      end
+
+      # 成功メッセージを保存し、元の表示条件の一覧へリダイレクトする
       #
       # @param notice [String] 一覧画面に1回だけ表示するメッセージ
       # @return [void]
       def redirect_to_list(notice)
         session[:notice] = notice
-        redirect list_path(return_filter)
+        redirect list_path
       end
 
       # URL の id でタスクを探す。見つからなければ 404 にする

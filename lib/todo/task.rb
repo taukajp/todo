@@ -30,6 +30,17 @@ module Todo
     validates :content, presence: true
     validates :status, presence: true
 
+    # タスク名または内容に、指定した文字列を含むタスクを探す
+    #
+    # "%" と "_" も普通の文字として扱う。英字の大文字と小文字は区別しない。
+    #
+    # @param text [String] 検索する文字列
+    # @return [ActiveRecord::Relation<Task>]
+    def self.search(text)
+      pattern = "%#{sanitize_sql_like(text)}%"
+      where("name LIKE :pattern ESCAPE '\\' OR content LIKE :pattern ESCAPE '\\'", pattern: pattern)
+    end
+
     # 入力された文字列の ID でタスクを探す
     #
     # find_by は "1abc" を 1 とみなすため、半角数字だけの ID に限って検索する。

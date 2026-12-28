@@ -2,9 +2,7 @@
   <% if method != "POST" %>
     <input type="hidden" name="_method" value="<%= method %>">
   <% end %>
-  <% if return_filter %>
-    <input type="hidden" name="filter" value="<%= return_filter %>">
-  <% end %>
+  <%== erb :_conditions, layout: false %>
   <div>
     <label for="name" class="block text-sm font-semibold">タスク名 <span class="ml-1 rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-700">必須</span></label>
     <input id="name" name="name" type="text" value="<%= task.name %>" maxlength="<%= Todo::Task::NAME_MAX_LENGTH %>" aria-required="true" aria-describedby="name-hint" <%= "autofocus" if autofocus %> class="mt-1 w-full rounded border border-gray-300 bg-white p-2">
@@ -27,6 +25,6 @@
   <% end %>
   <div class="flex items-center gap-4">
     <button type="submit" class="min-h-11 rounded bg-sky-600 px-4 py-2 text-white hover:bg-sky-700"><%= submit_label %></button>
-    <a href="<%= list_path(return_filter) %>" class="inline-flex min-h-11 items-center text-sm text-gray-600 underline">一覧に戻る</a>
+    <a href="<%= list_path %>" class="inline-flex min-h-11 items-center text-sm text-gray-600 underline">一覧に戻る</a>
   </div>
 </form>

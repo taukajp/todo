@@ -70,6 +70,25 @@ class TaskTest < TodoTestCase
     assert_includes task.errors.full_messages, "タスク名は140文字以内で入力してください"
   end
 
+  def test_search_matches_name_or_content
+    name = build(name: "週次レポート", content: "x").tap(&:save!)
+    content = build(name: "y", content: "Reportを\n共有").tap(&:save!)
+    assert_equal [name], Todo::Task.search("レポ").to_a
+    assert_equal [content], Todo::Task.search("report").to_a
+    assert_empty Todo::Task.search("牛乳")
+  end
+
+  def test_search_treats_wildcards_as_plain_text
+    percent = build(name: "達成率100%").tap(&:save!)
+    underscore = build(name: "a_b").tap(&:save!)
+    backslash = build(name: "c\\d").tap(&:save!)
+    build(name: "axb 100").save!
+    assert_equal [percent], Todo::Task.search("0%").to_a
+    assert_equal [underscore], Todo::Task.search("a_b").to_a
+    assert_equal [backslash], Todo::Task.search("c\\d").to_a
+    assert_empty Todo::Task.search("' OR 1=1 --")
+  end
+
   def test_find_by_input_id
     task = build
     task.save!
