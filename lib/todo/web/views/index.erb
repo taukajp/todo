@@ -16,8 +16,8 @@
 
 <% if @query %>
   <p class="mb-4 text-sm wrap-anywhere">
-    「<%= @query %>」の検索結果: <%= @tasks.size %>件
-    <a href="<%= list_path(@conditions.merge(q: nil)) %>" class="ml-2 inline-flex min-h-11 items-center text-sky-700 underline hover:text-sky-900 lg:min-h-0">検索を解除</a>
+    「<%= @query %>」の検索結果: <%= @total %>件
+    <a href="<%= list_path(@conditions.merge(q: nil, page: nil)) %>" class="ml-2 inline-flex min-h-11 items-center text-sky-700 underline hover:text-sky-900 lg:min-h-0">検索を解除</a>
   </p>
 <% end %>
 
@@ -68,4 +68,7 @@
       <% end %>
     </tbody>
   </table>
+  <% if @total_pages > 1 %>
+    <%== erb :_pager, layout: false %>
+  <% end %>
 <% end %>
