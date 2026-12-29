@@ -62,6 +62,7 @@ RubyによるTodo管理アプリケーション
 - Webフレームワーク：Sinatra
 - テンプレートエンジン：erb
 - cssフレームワーク：Tailwind CSS（CDNで読み込み、ビルド環境は作らない）
+  - 繰り返し使うボタンと入力欄のクラスは `layout.erb` の `@layer components` にまとめる（`btn`、`btn-primary`、`btn-outline`、`field`、`badge-required`）。それ以外はユーティリティクラスを直接書く
 - Webサーバー：Puma（rackup で起動）
 - PCとスマホに対応したレスポンシブデザイン
 - テスト：minitest + `rack-test`
