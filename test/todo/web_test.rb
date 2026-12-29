@@ -30,6 +30,14 @@ class WebTest < TodoTestCase
     assert_includes last_response.body, "B"
   end
 
+  def test_common_component_classes_are_defined_in_layout
+    get "/tasks"
+    style = last_response.body[%r{<style type="text/tailwindcss">.*?</style>}m]
+    assert_includes style, "@layer components"
+    %w[btn btn-primary btn-outline field badge-required].each { |name| assert_includes style, ".#{name} {" }
+    assert_match(%r{<a href="/tasks/new" class="btn btn-primary [^"]*">新規作成</a>}, last_response.body)
+  end
+
   def test_index_shows_newest_first
     ids = %w[DONE NOT_YET DONE].map { |status| create_task(status: status).id }
     get "/tasks"

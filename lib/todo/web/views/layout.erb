@@ -5,6 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= @title %> | Todo Application</title>
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style type="text/tailwindcss">
+    @layer components {
+      .btn { @apply inline-flex min-h-11 items-center justify-center rounded px-4; }
+      .btn-primary { @apply bg-sky-700 text-white hover:bg-sky-800; }
+      .btn-outline { @apply border border-gray-300 bg-white hover:bg-gray-100; }
+      .field { @apply rounded border bg-white; }
+      .badge-required { @apply ml-1 rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-700; }
+    }
+  </style>
 </head>
 <body class="bg-gray-50 text-gray-800">
   <nav class="bg-slate-800 text-white">
